@@ -1,0 +1,3114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B2340">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RJOA MIS">
+<meta name="description" content="RJOA Meal Information System">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>RJOA MIS</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+  // ── YOUR FIREBASE CONFIG ─────────────────────────────────────────────
+  // Replace these values with your own from Firebase Console:
+  // console.firebase.google.com → Project Settings → Your apps → Config
+  const firebaseConfig = {
+    apiKey:            "AIzaSyCKQkwzZwzl9IQp4tBnH1I1lfhJWQKLw7E",
+    authDomain:        "rjoa-mis-6f225.firebaseapp.com",
+    projectId:         "rjoa-mis-6f225",
+    storageBucket:     "rjoa-mis-6f225.firebasestorage.app",
+    messagingSenderId: "778165913478",
+    appId:             "1:778165913478:web:c1d328e5a280ce2b610e07"
+  };
+  // ────────────────────────────────────────────────────────────────────
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getFirestore(app);
+
+  // Expose db helpers to global scope
+  window._db = {
+    async set(col, id, data) {
+      await setDoc(doc(db, col, id), data);
+    },
+    async get(col, id) {
+      const snap = await getDoc(doc(db, col, id));
+      return snap.exists() ? snap.data() : null;
+    },
+    async del(col, id) {
+      await deleteDoc(doc(db, col, id));
+    },
+    async list(col) {
+      const snap = await getDocs(collection(db, col));
+      return snap.docs.map(d => d.data());
+    },
+    async listWhere(col, field, op, val) {
+      const q = query(collection(db, col), where(field, op, val));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => d.data());
+    }
+  };
+  window._dbReady = true;
+  document.dispatchEvent(new Event('db-ready'));
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',system-ui,sans-serif;background:#EEF1F6;min-height:100vh;color:#1A2332;}
+
+/* ── INSTALL BANNER ── */
+#installBanner{display:none;position:fixed;bottom:0;left:0;right:0;background:#0B2340;color:#fff;padding:12px 16px;z-index:500;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid rgba(255,255,255,.15);}
+#installBanner.show{display:flex;}
+.ib-text{font-size:13px;font-weight:500;}
+.ib-btns{display:flex;gap:8px;flex-shrink:0;}
+.ib-btn{padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;border:none;}
+.ib-install{background:#1B6CA8;color:#fff;}
+.ib-dismiss{background:rgba(255,255,255,.1);color:rgba(255,255,255,.7);}
+
+/* ── OFFLINE BANNER ── */
+#offlineBanner{display:none;background:#B45309;color:#fff;text-align:center;padding:6px;font-size:12px;font-weight:600;}
+
+/* ── LOADER SCREEN ── */
+#loaderScreen{position:fixed;inset:0;background:#0B2340;display:flex;align-items:center;justify-content:center;z-index:900;flex-direction:column;gap:16px;}
+.loader-icon{width:64px;height:64px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:14px;font-weight:500;color:#7EC8F4;}
+.loader-title{font-size:20px;font-weight:700;color:#fff;}
+.loader-sub{font-size:12px;color:rgba(255,255,255,.45);text-transform:uppercase;letter-spacing:.6px;}
+.loader-spinner{width:36px;height:36px;border:3px solid rgba(255,255,255,.15);border-top-color:#7EC8F4;border-radius:50%;animation:spin .8s linear infinite;margin-top:8px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── LOGIN ── */
+#loginScreen{position:fixed;inset:0;background:linear-gradient(135deg,#0B2340 0%,#1B4F82 100%);display:none;align-items:center;justify-content:center;z-index:800;}
+#loginScreen.show{display:flex;}
+.login-box{background:#fff;border-radius:18px;padding:2.5rem 2.25rem;width:360px;max-width:95vw;box-shadow:0 32px 80px rgba(0,0,0,.35);}
+.login-brand{text-align:center;margin-bottom:1.75rem;}
+.login-icon{width:54px;height:54px;border-radius:14px;background:#0B2340;display:inline-flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:12px;font-weight:500;color:#7EC8F4;margin-bottom:10px;}
+.login-title{font-size:19px;font-weight:700;color:#1A2332;letter-spacing:-.4px;}
+.login-sub{font-size:10px;color:#8A9BB0;text-transform:uppercase;letter-spacing:.7px;margin-top:2px;}
+.lf{margin-bottom:13px;}
+.ll{font-size:11px;font-weight:700;color:#6B7A8D;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;}
+.li{width:100%;border:1.5px solid #E0E6EE;border-radius:8px;padding:10px 13px;font-size:14px;font-family:'DM Sans',sans-serif;color:#1A2332;background:#FAFBFD;transition:all .15s;}
+.li:focus{outline:none;border-color:#1B6CA8;box-shadow:0 0 0 3px rgba(27,108,168,.12);}
+.lbtn{width:100%;background:#0B2340;color:#fff;border:none;border-radius:9px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background .15s;margin-top:6px;}
+.lbtn:hover{background:#1B6CA8;}
+.lerr{font-size:12px;color:#C0392B;text-align:center;margin-top:8px;min-height:18px;}
+.lhint{font-size:10px;color:#B0BAC7;text-align:center;margin-top:12px;}
+
+/* ── TOPBAR ── */
+.topbar{background:#0B2340;padding:0 1rem;display:flex;align-items:center;justify-content:space-between;height:52px;position:sticky;top:0;z-index:200;}
+.brand{display:flex;align-items:center;gap:9px;}
+.brand-icon{width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;color:#7EC8F4;flex-shrink:0;}
+.brand-name{font-size:13px;font-weight:700;color:#fff;letter-spacing:-.2px;}
+.brand-sub{font-size:9px;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.5px;}
+.topbar-r{display:flex;align-items:center;gap:8px;}
+.spill{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:3px 9px;}
+.sdot{width:6px;height:6px;border-radius:50%;background:#4ADE80;box-shadow:0 0 6px #4ADE80;flex-shrink:0;}
+.stxt{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.3px;text-transform:uppercase;}
+.user-chip{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:3px 9px;}
+.uav{width:20px;height:20px;border-radius:50%;background:#1B6CA8;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;}
+.uname{font-size:11px;color:rgba(255,255,255,.7);font-weight:600;}
+.lout{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:600;color:rgba(255,255,255,.65);cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:4px;transition:all .15s;}
+.lout:hover{background:rgba(255,255,255,.13);}
+
+/* ── NAV ── */
+.nav-bar{background:#fff;border-bottom:1px solid #E0E6EE;display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.nb{padding:11px 13px;font-size:12px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#6B7A8D;display:flex;align-items:center;gap:5px;border-bottom:2px solid transparent;transition:all .15s;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0;}
+.nb:hover{color:#1A2332;}
+.nb.active{color:#1B6CA8;border-bottom-color:#1B6CA8;}
+.admin-only{display:none;}
+
+/* ── MAIN ── */
+.main{padding:1rem;max-width:1000px;margin:0 auto;}
+.page{display:none;}.page.active{display:block;}
+
+/* ── CARD ── */
+.card{background:#fff;border:1px solid #E0E6EE;border-radius:11px;padding:1.25rem;margin-bottom:1rem;box-shadow:0 1px 4px rgba(0,0,0,.04);}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;}
+.card-title{font-size:13px;font-weight:700;color:#1A2332;display:flex;align-items:center;gap:7px;}
+.card-title i{color:#1B6CA8;}
+
+/* ── STATS ── */
+.sg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1rem;}
+@media(max-width:600px){.sg{grid-template-columns:repeat(2,1fr);}}
+.st{background:#fff;border:1px solid #E0E6EE;border-radius:11px;padding:1rem;box-shadow:0 1px 4px rgba(0,0,0,.04);}
+.sv{font-size:22px;font-weight:700;color:#1A2332;letter-spacing:-1px;font-family:'DM Mono',monospace;}
+.sl{font-size:11px;color:#6B7A8D;margin-top:2px;font-weight:500;}
+.si{font-size:18px;margin-bottom:4px;}
+
+/* ── FORM ── */
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px;}
+@media(max-width:600px){.fg2,.fg3{grid-template-columns:1fr;}}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.lbl{font-size:11px;font-weight:700;color:#6B7A8D;text-transform:uppercase;letter-spacing:.5px;}
+input,select{border:1px solid #D8E0EA;border-radius:7px;padding:9px 11px;font-size:14px;background:#fff;color:#1A2332;font-family:'DM Sans',sans-serif;transition:all .15s;width:100%;}
+input:focus,select:focus{outline:none;border-color:#1B6CA8;box-shadow:0 0 0 3px rgba(27,108,168,.1);}
+input::placeholder{color:#B8C4D0;}
+
+/* ── BTN ── */
+.btn{border:1px solid #D8E0EA;background:#fff;border-radius:7px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;color:#1A2332;display:inline-flex;align-items:center;gap:6px;transition:all .15s;font-family:'DM Sans',sans-serif;}
+.btn:hover{background:#F4F6FA;}
+.btn:active{transform:scale(.97);}
+.btn-p{background:#0B2340;color:#fff;border-color:#0B2340;}
+.btn-p:hover{background:#1B6CA8;border-color:#1B6CA8;}
+.btn-g{background:#1E6B30;color:#fff;border-color:#1E6B30;}
+.btn-g:hover{background:#155224;}
+.btn-warn{background:#B45309;color:#fff;border-color:#B45309;}
+.btn-sm{padding:5px 10px;font-size:11px;}
+.btn-d{color:#B83232;border-color:#F0B8B8;}
+.btn-d:hover{background:#FEF0EF;}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;min-width:500px;}
+.tbl th{text-align:left;padding:7px 10px;font-size:10px;font-weight:700;color:#6B7A8D;border-bottom:1px solid #E0E6EE;text-transform:uppercase;letter-spacing:.6px;background:#F7F9FC;}
+.tbl td{padding:9px 10px;border-bottom:1px solid #F0F3F8;color:#1A2332;vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tbody tr:hover td{background:#F7F9FC;}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;}
+.b-tea{background:#E8F5E9;color:#2E7D32;}
+.b-milk{background:#E3F0FB;color:#1565C0;}
+.b-lunch{background:#FFF3E0;color:#E65100;}
+.b-admin{background:#EDE7F6;color:#4527A0;}
+.b-staff{background:#E3F2FD;color:#0D47A1;}
+.chip{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;}
+.ch-full{background:#E8EAF6;color:#3949AB;}
+.ch-lunch{background:#FFF3E0;color:#E65100;}
+.ch-bev{background:#E8F5E9;color:#2E7D32;}
+.ch-active{background:#E8F5E9;color:#2E7D32;}
+.ch-inactive{background:#FFEBEE;color:#B71C1C;}
+
+/* ── AVATAR ── */
+.av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#1B6CA8,#4A9FD4);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0;font-family:'DM Mono',monospace;}
+
+/* ── SCAN ── */
+.scan-zone{border:2px dashed #C5D3E0;border-radius:10px;padding:1.5rem;text-align:center;margin-bottom:1rem;background:#F7F9FC;}
+.worker-strip{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;margin-bottom:1rem;}
+.meal-opt{border:1px solid #E0E6EE;border-radius:9px;padding:.85rem 1rem;cursor:pointer;background:#fff;transition:all .15s;width:100%;display:flex;align-items:center;gap:10px;margin-bottom:8px;font-family:'DM Sans',sans-serif;}
+.meal-opt:hover{border-color:#1B6CA8;background:#EFF6FF;}
+.meal-opt.sel{border-color:#0B2340;background:#DBEAFE;border-width:2px;}
+.ok-box{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:9px;padding:1rem;text-align:center;display:none;}
+.ok-box.show{display:block;}
+.warn-box{background:#FFF7ED;border:1px solid #FED7AA;border-radius:9px;padding:.85rem 1rem;display:none;margin-bottom:.75rem;}
+.warn-box.show{display:flex;align-items:center;gap:8px;}
+
+/* ── CAMERA ── */
+.cam-wrap{position:relative;width:100%;max-width:300px;margin:0 auto .75rem;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:1;}
+#camVideo{width:100%;height:100%;object-fit:cover;display:block;}
+.cam-ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.cam-frame{width:60%;height:60%;border:3px solid #4ADE80;border-radius:10px;box-shadow:0 0 0 2000px rgba(0,0,0,.45);}
+.cam-line{position:absolute;width:60%;height:2px;background:linear-gradient(90deg,transparent,#4ADE80,transparent);animation:sc 2s ease-in-out infinite;}
+@keyframes sc{0%,100%{top:20%;}50%{top:80%;}}
+.cam-res{font-size:11px;font-weight:600;padding:5px 12px;border-radius:6px;margin-top:6px;display:none;text-align:center;}
+.cam-res.ok{background:#ECFDF5;color:#065F46;display:block;}
+.cam-res.err{background:#FEF2F2;color:#991B1B;display:block;}
+.scan-tabs{display:flex;gap:6px;margin-bottom:1rem;}
+.stab{flex:1;padding:9px;border:1px solid #D8E0EA;border-radius:7px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;color:#6B7A8D;transition:all .15s;text-align:center;}
+.stab.active{background:#0B2340;color:#fff;border-color:#0B2340;}
+
+/* ── CHARTS ── */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;}
+@media(max-width:650px){.chart-grid{grid-template-columns:1fr;}}
+.chart-box{background:#fff;border:1px solid #E0E6EE;border-radius:11px;padding:1rem;box-shadow:0 1px 4px rgba(0,0,0,.04);}
+.chart-title{font-size:12px;font-weight:700;color:#1A2332;margin-bottom:.75rem;}
+
+/* ── FILTER ── */
+.filter-bar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:1rem;}
+.filter-bar .fg{flex:1;min-width:100px;}
+.date-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+.date-row .fg{flex:1;min-width:110px;}
+
+/* ── INVOICE ── */
+.inv-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid #E0E6EE;flex-wrap:wrap;gap:10px;}
+.inv-total{background:#DBEAFE;border-radius:8px;padding:.9rem 1.1rem;display:flex;justify-content:space-between;align-items:center;margin-top:1rem;flex-wrap:wrap;gap:8px;}
+.inv-grand{font-size:20px;font-weight:700;color:#1B6CA8;font-family:'DM Mono',monospace;}
+
+/* ── SETTINGS ── */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:650px){.settings-grid{grid-template-columns:1fr;}}
+.ss-title{font-size:12px;font-weight:700;color:#1A2332;margin-bottom:.85rem;display:flex;align-items:center;gap:6px;}
+
+/* ── MISC ── */
+.loading{text-align:center;padding:2.5rem;color:#6B7A8D;font-size:12px;}
+.empty{text-align:center;padding:2.5rem;color:#B0BAC7;font-size:12px;}
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid #D8E0EA;border-top-color:#1B6CA8;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:5px;}
+.toast{position:fixed;top:62px;left:50%;transform:translateX(-50%);background:#0B2340;color:#fff;padding:9px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:9999;display:none;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.3);}
+.divider{border:none;border-top:1px solid #E0E6EE;margin:1rem 0;}
+.mono{font-family:'DM Mono',monospace;}
+.slbl{font-size:10px;font-weight:700;color:#6B7A8D;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
+.setup-box{background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:1.25rem;margin-bottom:1rem;}
+.setup-box h3{font-size:14px;font-weight:700;color:#92400E;margin-bottom:.5rem;}
+.setup-box p{font-size:12px;color:#78350F;line-height:1.6;}
+.setup-box code{background:#FEF3C7;padding:2px 6px;border-radius:4px;font-family:'DM Mono',monospace;font-size:11px;}
+
+/* ── FINANCE SUB-TABS ── */
+.fin-tabs{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap;}
+.fin-tab{padding:9px 16px;border:1px solid #D8E0EA;border-radius:7px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;color:#6B7A8D;transition:all .15s;text-align:center;}
+.fin-tab.active{background:#0B2340;color:#fff;border-color:#0B2340;}
+.fin-tab:hover:not(.active){background:#F4F6FA;}
+.fin-section{display:none;}.fin-section.active{display:block;}
+.coa-cat{font-size:11px;font-weight:700;color:#1B6CA8;text-transform:uppercase;letter-spacing:.6px;padding:8px 10px;background:#EFF6FF;border-bottom:1px solid #BFDBFE;}
+.del-stamp{font-size:10px;color:#B83232;font-style:italic;}
+.coa-sub{padding-left:32px !important;font-size:11px;color:#4A5568;}
+.coa-subsub{padding-left:52px !important;font-size:11px;color:#6B7A8D;font-style:italic;}
+.coa-row-parent td{font-weight:600;}
+.badge-pending{background:#FEF3C7;color:#92400E;}
+.badge-approved{background:#D1FAE5;color:#065F46;}
+.badge-paid{background:#DBEAFE;color:#1E40AF;}
+.badge-rejected{background:#FEE2E2;color:#991B1B;}
+.rpt-selector{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;}
+.rpt-selector .btn.sel{background:#0B2340;color:#fff;border-color:#0B2340;}
+.rpt-header{text-align:center;margin-bottom:1.5rem;padding:1rem;background:#F7F9FC;border-radius:8px;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+.rpt-header h2{font-size:16px;font-weight:700;margin-bottom:2px;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+.rpt-header h3{font-size:13px;color:#1B6CA8;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+.rpt-header p{font-size:11px;color:#6B7A8D;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+.rpt-section-title{font-size:13px;font-weight:700;padding:6px 10px;margin:1rem 0 .5rem;border-bottom:2px solid;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+.rpt-total-row{background:#F7F9FC;font-weight:700;}
+.rpt-grand-row{background:#0B2340;color:#fff;font-weight:700;}
+.rpt-grand-row td{color:#fff !important;}
+.rpt-tbl{font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+.rpt-tbl th,.rpt-tbl td{font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+
+/* ── RJOA INVOICE TEMPLATE ── */
+.rinv{background:#FDF8F0;border:2px solid #C4A96A;border-radius:0;padding:0;font-family:'Bookman Old Style','Garamond','Georgia',serif;color:#1A2332;}
+.rinv-header{display:flex;justify-content:space-between;align-items:flex-start;padding:2rem 2rem 1.25rem;gap:1rem;flex-wrap:wrap;}
+.rinv-org{background:#4A4A4A;color:#fff;padding:12px 18px;border-radius:0;max-width:320px;}
+.rinv-org h3{font-size:14px;font-weight:700;margin-bottom:2px;}
+.rinv-org p{font-size:12px;opacity:.9;margin:0;}
+.rinv-title{font-size:36px;font-weight:700;color:#1A2332;letter-spacing:1px;}
+.rinv-meta{padding:0 2rem;margin-bottom:1rem;}
+.rinv-meta-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;}
+.rinv-info{font-size:12px;line-height:1.7;}
+.rinv-info b{color:#1A2332;}
+.rinv-fields{text-align:right;font-size:12px;font-weight:700;}
+.rinv-fields div{margin-bottom:4px;}
+.rinv-billto{padding:0 2rem 1rem;font-size:12px;}
+.rinv-billto b{display:block;font-size:11px;color:#6B7A8D;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;}
+.rinv-billto p{margin:2px 0;font-weight:600;}
+.rinv table{width:100%;border-collapse:collapse;margin:0 0 0;font-size:12px;}
+.rinv th{text-align:left;padding:10px 16px;font-size:11px;font-weight:700;background:#E8E0D0;border-bottom:2px solid #C4A96A;color:#1A2332;}
+.rinv th:nth-child(2),.rinv th:nth-child(3),.rinv th:nth-child(4){text-align:center;}
+.rinv td{padding:10px 16px;border-bottom:1px solid #E8E0D0;vertical-align:middle;}
+.rinv td:nth-child(2),.rinv td:nth-child(3),.rinv td:nth-child(4){text-align:center;}
+.rinv-total-row{background:#E8E0D0;}
+.rinv-total-row td{font-weight:700;font-size:14px;padding:12px 16px;}
+.rinv-footer{padding:1.25rem 2rem 2rem;font-size:12px;}
+.rinv-bank{margin-bottom:1rem;font-weight:600;}
+.rinv-terms{text-align:center;font-weight:700;font-size:11px;margin-bottom:1rem;line-height:1.6;}
+.rinv-thanks{text-align:center;font-size:14px;font-weight:700;color:#B83232;margin-top:.5rem;}
+
+/* ── USER MANUAL ── */
+.manual-nav{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap;}
+.manual-link{padding:7px 14px;border:1px solid #D8E0EA;border-radius:7px;background:#fff;font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;color:#6B7A8D;transition:all .15s;}
+.manual-link.active,.manual-link:hover{background:#0B2340;color:#fff;border-color:#0B2340;}
+.manual-section{display:none;}.manual-section.active{display:block;}
+.manual-section h3{font-size:15px;font-weight:700;color:#1A2332;margin-bottom:.75rem;}
+.manual-section h4{font-size:13px;font-weight:700;color:#1B6CA8;margin:1rem 0 .5rem;}
+.manual-section p,.manual-section li{font-size:13px;color:#4A5568;line-height:1.7;}
+.manual-section ol,.manual-section ul{padding-left:1.25rem;margin-bottom:.75rem;}
+.manual-section li{margin-bottom:4px;}
+.manual-section .man-note{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;font-size:12px;color:#1B4F82;margin:.75rem 0;}
+.manual-section .man-warn{background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;font-size:12px;color:#92400E;margin:.75rem 0;}
+</style>
+</head>
+<body>
+
+<!-- OFFLINE BANNER -->
+<div id="offlineBanner">📡 You are offline — data will sync when reconnected</div>
+
+<!-- LOADER -->
+<div id="loaderScreen">
+  <div class="loader-icon">RJOA</div>
+  <div class="loader-title">RJOA MIS</div>
+  <div class="loader-sub">Meal Information System</div>
+  <div class="loader-spinner"></div>
+</div>
+
+<!-- INSTALL BANNER (PWA) -->
+<div id="installBanner">
+  <span class="ib-text">📱 Install RJOA MIS on your device for quick access</span>
+  <div class="ib-btns">
+    <button class="ib-btn ib-install" onclick="installPWA()">Install App</button>
+    <button class="ib-btn ib-dismiss" onclick="dismissInstall()">Not now</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-brand">
+      <div class="login-icon">RJOA</div>
+      <div class="login-title">RJOA MIS</div>
+      <div class="login-sub">Meal Information System</div>
+    </div>
+    <div id="setupWarning" style="display:none;" class="setup-box">
+      <h3>⚠️ Firebase not configured</h3>
+      <p>Open <code>index.html</code> and replace the Firebase config values. See <code>SETUP.md</code> for instructions.</p>
+    </div>
+    <div class="lf"><label class="ll">Username</label><input class="li" id="lu" type="text" placeholder="Enter username" autocomplete="username"></div>
+    <div class="lf"><label class="ll">Password</label><input class="li" id="lp" type="password" placeholder="Enter password" autocomplete="current-password"></div>
+    <button class="lbtn" id="loginBtn" onclick="doLogin()">Sign In →</button>
+    <div class="lerr" id="lerr"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">RJOA</div>
+    <div><div class="brand-name">RJOA MIS</div><div class="brand-sub">Meal Information System</div></div>
+  </div>
+  <div class="topbar-r">
+    <div class="spill"><div class="sdot" id="sdot"></div><span class="stxt" id="stxt">Live</span></div>
+    <div class="user-chip"><div class="uav" id="topAv"></div><span class="uname" id="topName"></span></div>
+    <button class="lout" onclick="doLogout()"><i class="ti ti-logout"></i></button>
+  </div>
+</div>
+
+<div class="nav-bar">
+  <button class="nb active" onclick="gotoPage('scan',this)"><i class="ti ti-qrcode"></i> Check-in</button>
+  <button class="nb admin-only" onclick="gotoPage('workers',this)"><i class="ti ti-users"></i> Workers</button>
+  <button class="nb admin-only" onclick="gotoPage('reports',this)"><i class="ti ti-chart-bar"></i> Reports</button>
+  <button class="nb admin-only" onclick="gotoPage('logs',this)"><i class="ti ti-list-details"></i> Logs</button>
+  <button class="nb admin-only" onclick="gotoPage('invoice',this)"><i class="ti ti-receipt"></i> Invoice</button>
+  <button class="nb admin-only" onclick="gotoPage('finance',this)"><i class="ti ti-building-bank"></i> Finance</button>
+  <button class="nb admin-only" onclick="gotoPage('settings',this)"><i class="ti ti-settings"></i> Settings</button>
+  <button class="nb" onclick="gotoPage('manual',this)"><i class="ti ti-book"></i> Manual</button>
+</div>
+
+<div class="main">
+
+<!-- SCAN -->
+<div class="page active" id="page-scan">
+  <div class="sg">
+    <div class="st"><div class="si">📋</div><div class="sv" id="s-today">—</div><div class="sl">Check-ins today</div></div>
+    <div class="st"><div class="si">👥</div><div class="sv" id="s-workers">—</div><div class="sl">Active workers</div></div>
+    <div class="st"><div class="si">🍵</div><div class="sv" id="s-bev">—</div><div class="sl">Tea / Milk today</div></div>
+    <div class="st"><div class="si">🍽️</div><div class="sv" id="s-lunch">—</div><div class="sl">Lunches today</div></div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title"><i class="ti ti-user-check"></i> Worker Check-in</div>
+      <div class="scan-tabs" style="margin:0;width:auto;">
+        <div class="stab active" id="tabM" onclick="switchTab('manual')"><i class="ti ti-list"></i> Manual</div>
+        <div class="stab" id="tabC" onclick="switchTab('camera')"><i class="ti ti-camera"></i> Scan QR</div>
+      </div>
+    </div>
+    <div id="manualTab">
+      <div class="scan-zone">
+        <div style="font-size:30px;color:#8A9BB0;margin-bottom:.4rem;"><i class="ti ti-user-search"></i></div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Select worker</div>
+        <div style="font-size:11px;color:#6B7A8D;margin-bottom:.85rem;">Active workers only shown</div>
+        <select id="workerPick" onchange="pickWorker(this.value)" style="max-width:300px;"><option value="">— Choose worker —</option></select>
+      </div>
+    </div>
+    <div id="cameraTab" style="display:none;">
+      <div style="text-align:center;">
+        <div class="cam-wrap"><video id="camVideo" autoplay muted playsinline></video>
+          <div class="cam-ov"><div style="position:relative;width:60%;height:60%;"><div class="cam-frame"></div><div class="cam-line"></div></div></div>
+        </div>
+        <div class="cam-res" id="camRes"></div>
+        <button class="btn btn-sm" onclick="stopCam()" style="margin-top:8px;"><i class="ti ti-video-off"></i> Stop camera</button>
+      </div>
+    </div>
+    <div id="ciPanel" style="display:none;margin-top:1rem;">
+      <div class="warn-box" id="warnBox"><span style="font-size:18px;">⚠️</span><div><div style="font-size:13px;font-weight:700;color:#92400E;" id="warnMsg"></div><div style="font-size:11px;color:#92400E;">Selecting same item will create a duplicate record.</div></div></div>
+      <div class="worker-strip">
+        <div class="av" id="ci-av"></div>
+        <div style="flex:1;"><div style="font-size:13px;font-weight:600;" id="ci-name"></div><div style="font-size:11px;color:#6B7A8D;" id="ci-meta"></div></div>
+        <button class="btn btn-sm" onclick="clearCI()"><i class="ti ti-x"></i> Cancel</button>
+      </div>
+      <div class="slbl">Select item:</div>
+      <div id="mealBtns"></div>
+      <button class="btn btn-p" id="confBtn" onclick="doCI()" style="width:100%;justify-content:center;display:none;margin-top:4px;"><i class="ti ti-check"></i> Confirm Check-in</button>
+      <div class="ok-box" id="okBox"><div style="font-size:20px;margin-bottom:4px;">✅</div><div style="font-size:13px;font-weight:600;color:#065F46;" id="okMsg"></div><div style="font-size:11px;color:#6B7A8D;margin-top:2px;" id="okTime"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- WORKERS -->
+<div class="page" id="page-workers">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-user-plus"></i> Register New Worker</div>
+    <div class="fg2">
+      <div class="fg"><label class="lbl">Full Name *</label><input id="wName" placeholder="e.g. Jean Pierre Habimana"></div>
+      <div class="fg"><label class="lbl">Employee ID (Auto-generated)</label><input id="wEmpId" placeholder="Auto-generated on save" readonly style="background:#F4F6FA;color:#1B6CA8;font-weight:600;"></div>
+    </div>
+    <div class="fg3">
+      <div class="fg"><label class="lbl">Department</label><input id="wDept" placeholder="e.g. Finance"></div>
+      <div class="fg"><label class="lbl">Position / Job Title</label><input id="wPos" placeholder="e.g. Accountant"></div>
+      <div class="fg"><label class="lbl">Meal Plan</label>
+        <select id="wPlan"><option value="full">Full plan (Tea + Milk + Lunch)</option><option value="lunch">Lunch only</option><option value="beverages">Beverages only</option></select>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap;">
+      <button class="btn btn-p" id="addBtn" onclick="addWorker()"><i class="ti ti-user-plus"></i> Register & Generate QR</button>
+      <button class="btn" onclick="showRJOAQR()"><i class="ti ti-qrcode"></i> Show RJOA QR Code</button>
+      <span id="addSt" style="font-size:12px;"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title"><i class="ti ti-users"></i> Worker Registry</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input id="wSearch" type="text" placeholder="Search name or ID…" oninput="renderWT()" style="width:150px;padding:5px 9px;font-size:12px;">
+        <select id="wFilter" onchange="renderWT()" style="width:auto;padding:5px 9px;font-size:12px;">
+          <option value="all">All workers</option><option value="active">Active only</option><option value="inactive">Inactive only</option>
+        </select>
+        <button class="btn btn-sm" onclick="loadWorkers()"><i class="ti ti-refresh"></i> Refresh</button>
+      </div>
+    </div>
+    <div id="workerTable"><div class="loading"><span class="spinner"></span>Loading…</div></div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title"><i class="ti ti-chart-bar"></i> Report Period</div>
+      <div class="date-row" style="margin:0;">
+        <div class="fg"><label class="lbl">From</label><input type="date" id="rFrom"></div>
+        <div class="fg"><label class="lbl">To</label><input type="date" id="rTo"></div>
+        <button class="btn btn-p" onclick="loadReports()"><i class="ti ti-refresh"></i> Load</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <button class="btn btn-sm" onclick="setReportRange('today')">Today</button>
+      <button class="btn btn-sm" onclick="setReportRange('week')">This Week</button>
+      <button class="btn btn-sm" onclick="setReportRange('month')">This Month</button>
+      <button class="btn btn-sm" onclick="setReportRange('last-month')">Last Month</button>
+    </div>
+  </div>
+  <div class="sg">
+    <div class="st"><div class="si">📊</div><div class="sv" id="r-total">—</div><div class="sl">Total check-ins</div></div>
+    <div class="st"><div class="si">💰</div><div class="sv" id="r-rev">—</div><div class="sl">Total revenue</div></div>
+    <div class="st"><div class="si">👤</div><div class="sv" id="r-top">—</div><div class="sl">Top consumer</div></div>
+    <div class="st"><div class="si">📅</div><div class="sv" id="r-avg">—</div><div class="sl">Avg per day</div></div>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-box"><div class="chart-title">Daily check-ins</div><canvas id="chartDaily"></canvas></div>
+    <div class="chart-box"><div class="chart-title">Item breakdown</div><canvas id="chartItems"></canvas></div>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-box"><div class="chart-title">Top 10 workers</div><canvas id="chartWorkers"></canvas></div>
+    <div class="chart-box"><div class="chart-title">Revenue by item</div><canvas id="chartRevenue"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:.85rem;"><i class="ti ti-calendar-week"></i> Weekly Summary</div>
+    <div id="weeklySummary"><div class="empty">Load a period first</div></div>
+  </div>
+</div>
+
+<!-- LOGS -->
+<div class="page" id="page-logs">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:.85rem;"><i class="ti ti-filter"></i> Filter Records</div>
+    <div class="filter-bar">
+      <div class="fg"><label class="lbl">From</label><input type="date" id="fFrom"></div>
+      <div class="fg"><label class="lbl">To</label><input type="date" id="fTo"></div>
+      <div class="fg"><label class="lbl">Item</label><select id="fItem"><option value="">All</option><option>Tea</option><option>Milk</option><option>Lunch</option></select></div>
+      <div class="fg"><label class="lbl">Worker</label><select id="fWorker"><option value="">All workers</option></select></div>
+      <div><button class="btn btn-p" onclick="loadLogs()"><i class="ti ti-search"></i> Apply</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title"><i class="ti ti-list-details"></i> Consumption Records</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-g btn-sm" id="xlBtn" onclick="exportLogsXL()" style="display:none;"><i class="ti ti-file-spreadsheet"></i> Excel</button>
+        <button class="btn btn-sm btn-d admin-only" id="delSelBtn" onclick="deleteSelectedLogs()" style="display:none;"><i class="ti ti-trash"></i> Delete Selected</button>
+      </div>
+    </div>
+    <div id="logsBody"><div class="loading"><span class="spinner"></span>Loading…</div></div>
+    <div id="deletedLogsInfo" style="display:none;margin-top:1rem;"></div>
+  </div>
+</div>
+
+<!-- INVOICE -->
+<div class="page" id="page-invoice">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:.85rem;"><i class="ti ti-calendar"></i> Invoice Generator</div>
+    <div class="date-row" style="margin-bottom:10px;">
+      <div class="fg"><label class="lbl">From</label><input type="date" id="invFrom"></div>
+      <div class="fg"><label class="lbl">To</label><input type="date" id="invTo"></div>
+      <div class="fg"><label class="lbl">Invoice For</label>
+        <select id="invItemType">
+          <option value="">All Items</option>
+          <option value="Tea">Tea Only</option>
+          <option value="Milk">Milk Only</option>
+          <option value="Lunch">Lunch Only</option>
+        </select>
+      </div>
+      <button class="btn btn-p" onclick="buildInvoice()"><i class="ti ti-receipt"></i> Generate</button>
+    </div>
+  </div>
+  <div id="invoiceOut"></div>
+</div>
+
+<!-- SETTINGS -->
+<div class="page" id="page-settings">
+  <div class="settings-grid">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-lock"></i> Change Password</div>
+      <div class="fg" style="margin-bottom:9px;"><label class="lbl">Current password</label><input type="password" id="cpOld" placeholder="Current password"></div>
+      <div class="fg" style="margin-bottom:9px;"><label class="lbl">New password</label><input type="password" id="cpNew" placeholder="Min 6 characters"></div>
+      <div class="fg" style="margin-bottom:12px;"><label class="lbl">Confirm new</label><input type="password" id="cpConf" placeholder="Repeat new password"></div>
+      <button class="btn btn-p" onclick="changePassword()"><i class="ti ti-lock-check"></i> Update Password</button>
+      <div id="cpMsg" style="font-size:12px;margin-top:8px;"></div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-shield"></i> User Management</div>
+      <div class="fg2" style="margin-bottom:9px;">
+        <div class="fg"><label class="lbl">Username *</label><input id="nuUser" placeholder="e.g. counter1"></div>
+        <div class="fg"><label class="lbl">Role</label><select id="nuRole"><option value="admin">Admin</option><option value="staff">Counter Staff</option></select></div>
+      </div>
+      <div class="fg" style="margin-bottom:12px;"><label class="lbl">Password *</label><input type="password" id="nuPass" placeholder="Min 6 characters"></div>
+      <button class="btn btn-p" onclick="addUser()"><i class="ti ti-user-plus"></i> Add User</button>
+      <hr class="divider">
+      <div id="userList"><div class="loading"><span class="spinner"></span></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-coin"></i> Meal Prices (RWF)</div>
+      <div class="fg" style="margin-bottom:9px;"><label class="lbl">🍵 Tea</label><input type="number" id="pTea"></div>
+      <div class="fg" style="margin-bottom:9px;"><label class="lbl">🥛 Milk</label><input type="number" id="pMilk"></div>
+      <div class="fg" style="margin-bottom:12px;"><label class="lbl">🍽️ Lunch</label><input type="number" id="pLunch"></div>
+      <button class="btn btn-p" onclick="savePrices()"><i class="ti ti-device-floppy"></i> Save Prices</button>
+      <div id="priceMsg" style="font-size:12px;margin-top:8px;"></div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-info-circle"></i> System Info</div>
+      <div style="font-size:12px;color:#6B7A8D;line-height:1.9;">
+        <div><b style="color:#1A2332;">System:</b> RJOA MIS v5.0</div>
+        <div><b style="color:#1A2332;">Backend:</b> Firebase Firestore</div>
+        <div><b style="color:#1A2332;">Logged in:</b> <span id="sysUser">—</span></div>
+        <div><b style="color:#1A2332;">Role:</b> <span id="sysRole">—</span></div>
+      </div>
+      <hr class="divider">
+      <div id="dataSummary"><div class="loading"><span class="spinner"></span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- FINANCE -->
+<div class="page" id="page-finance">
+  <div class="fin-tabs">
+    <div class="fin-tab active" onclick="switchFinTab('coa',this)"><i class="ti ti-list-tree"></i> Chart of Accounts</div>
+    <div class="fin-tab" onclick="switchFinTab('receipts',this)"><i class="ti ti-cash"></i> Receipts</div>
+    <div class="fin-tab" onclick="switchFinTab('payments',this)"><i class="ti ti-credit-card"></i> Payments</div>
+    <div class="fin-tab" onclick="switchFinTab('journal',this)"><i class="ti ti-notebook"></i> Journal Entries</div>
+    <div class="fin-tab" onclick="switchFinTab('fin-reports',this)"><i class="ti ti-report-analytics"></i> Reports</div>
+  </div>
+
+  <!-- Chart of Accounts -->
+  <div class="fin-section active" id="fin-coa">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="ti ti-list-tree"></i> Chart of Accounts</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm" onclick="initDefaultCOA()"><i class="ti ti-refresh"></i> Reset to Defaults</button>
+          <button class="btn btn-p btn-sm" onclick="showAddAccountForm()"><i class="ti ti-plus"></i> Add Account</button>
+        </div>
+      </div>
+      <div id="addAccountForm" style="display:none;margin-bottom:1rem;padding:1rem;background:#F7F9FC;border-radius:8px;border:1px solid #E0E6EE;">
+        <div class="fg3" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Account Code *</label><input id="accCode" placeholder="e.g. 5140"></div>
+          <div class="fg"><label class="lbl">Account Name *</label><input id="accName" placeholder="e.g. Training Expenses"></div>
+          <div class="fg"><label class="lbl">Category *</label>
+            <select id="accCat" onchange="populateParentSelect()">
+              <option value="Assets">Assets</option>
+              <option value="Liabilities">Liabilities</option>
+              <option value="Equity">Equity</option>
+              <option value="Revenue">Revenue</option>
+              <option value="Expenses" selected>Expenses</option>
+            </select>
+          </div>
+        </div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Parent Account (optional)</label>
+            <select id="accParent"><option value="">— None (Top-level) —</option></select>
+          </div>
+          <div class="fg"><label class="lbl">Account Type</label>
+            <select id="accType">
+              <option value="detail">Detail (postable)</option>
+              <option value="header">Header (parent only)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-p btn-sm" onclick="saveAccount()"><i class="ti ti-check"></i> Save</button>
+          <button class="btn btn-sm" onclick="document.getElementById('addAccountForm').style.display='none'"><i class="ti ti-x"></i> Cancel</button>
+        </div>
+      </div>
+      <div id="coaTable"><div class="loading"><span class="spinner"></span>Loading…</div></div>
+    </div>
+  </div>
+
+  <!-- Receipts -->
+  <div class="fin-section" id="fin-receipts">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <div class="card-title"><i class="ti ti-cash"></i> Record New Receipt</div>
+        <span style="font-size:10px;color:#6B7A8D;background:#EFF6FF;padding:2px 8px;border-radius:4px;">Check-in revenues are auto-synced</span>
+      </div>
+      <div class="fg2" style="margin-bottom:8px;">
+        <div class="fg"><label class="lbl">Date *</label><input type="date" id="rcpDate"></div>
+        <div class="fg"><label class="lbl">Receipt # (Auto)</label><input id="rcpNum" readonly style="background:#F4F6FA;color:#1B6CA8;font-weight:600;"></div>
+      </div>
+      <div class="fg2" style="margin-bottom:8px;">
+        <div class="fg"><label class="lbl">Received From *</label><input id="rcpFrom" placeholder="e.g. Supreme Court"></div>
+        <div class="fg"><label class="lbl">Revenue Account *</label><select id="rcpAccount"></select></div>
+      </div>
+      <div class="fg2" style="margin-bottom:8px;">
+        <div class="fg"><label class="lbl">Description *</label><input id="rcpDesc" placeholder="e.g. Payment for meal services"></div>
+        <div class="fg"><label class="lbl">Amount (RWF) *</label><input type="number" id="rcpAmount" placeholder="0"></div>
+      </div>
+      <div class="fg" style="margin-bottom:10px;max-width:300px;"><label class="lbl">Payment Method</label>
+        <select id="rcpMethod"><option>Bank Transfer</option><option>Cash</option><option>Cheque</option><option>Mobile Money</option></select>
+      </div>
+      <button class="btn btn-p" onclick="saveReceipt()"><i class="ti ti-check"></i> Record Receipt</button>
+      <span id="rcpSt" style="font-size:12px;margin-left:8px;"></span>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="ti ti-list"></i> Receipt Records</div>
+        <div class="date-row" style="margin:0;">
+          <div class="fg"><label class="lbl">From</label><input type="date" id="rcpFFrom"></div>
+          <div class="fg"><label class="lbl">To</label><input type="date" id="rcpFTo"></div>
+          <button class="btn btn-p btn-sm" onclick="loadReceipts()"><i class="ti ti-search"></i></button>
+        </div>
+      </div>
+      <div id="rcpTable"><div class="empty">No receipts yet.</div></div>
+    </div>
+  </div>
+
+  <!-- Payments (formerly Expenditure) -->
+  <div class="fin-section" id="fin-payments">
+    <!-- Expenditure Sub-tab -->
+    <div style="display:flex;gap:6px;margin-bottom:1rem;">
+      <button class="btn btn-sm sel" id="paySubExp" onclick="switchPaySub('exp')"><i class="ti ti-file-invoice"></i> Expenditures</button>
+      <button class="btn btn-sm" id="paySubPay" onclick="switchPaySub('pay')"><i class="ti ti-credit-card"></i> Payments</button>
+    </div>
+
+    <div id="paySubExpDiv">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-file-invoice"></i> Create New Expenditure</div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Date *</label><input type="date" id="expDate"></div>
+          <div class="fg"><label class="lbl">Expenditure # (Auto)</label><input id="expNum" readonly style="background:#F4F6FA;color:#E65100;font-weight:600;"></div>
+        </div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Payee / Vendor *</label><input id="expTo" placeholder="e.g. Supplier Name"></div>
+          <div class="fg"><label class="lbl">Expense Account *</label><select id="expAccount"></select></div>
+        </div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Description *</label><input id="expDesc" placeholder="e.g. Tea supplies for May"></div>
+          <div class="fg"><label class="lbl">Amount (RWF) *</label><input type="number" id="expAmount" placeholder="0"></div>
+        </div>
+        <button class="btn btn-p" onclick="saveExpenditure()"><i class="ti ti-check"></i> Create Expenditure</button>
+        <span id="expSt" style="font-size:12px;margin-left:8px;"></span>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title"><i class="ti ti-list"></i> Expenditure Records</div>
+          <div class="date-row" style="margin:0;">
+            <div class="fg"><label class="lbl">From</label><input type="date" id="expFFrom"></div>
+            <div class="fg"><label class="lbl">To</label><input type="date" id="expFTo"></div>
+            <button class="btn btn-p btn-sm" onclick="loadExpenditures()"><i class="ti ti-search"></i></button>
+          </div>
+        </div>
+        <div id="expTable"><div class="empty">No expenditures yet.</div></div>
+      </div>
+    </div>
+
+    <div id="paySubPayDiv" style="display:none;">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-credit-card"></i> Create Payment for Approved Expenditure</div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Select Approved Expenditure *</label><select id="pmtExpSelect"><option value="">— Select —</option></select></div>
+          <div class="fg"><label class="lbl">Payment # (Auto)</label><input id="pmtNum" readonly style="background:#F4F6FA;color:#1565C0;font-weight:600;"></div>
+        </div>
+        <div id="pmtExpDetail" style="display:none;padding:10px;background:#F7F9FC;border-radius:8px;border:1px solid #E0E6EE;margin-bottom:8px;font-size:12px;"></div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Payment Date *</label><input type="date" id="pmtDate"></div>
+          <div class="fg"><label class="lbl">Payment Account (from COA) *</label><select id="pmtAccount"></select></div>
+        </div>
+        <div class="fg2" style="margin-bottom:8px;">
+          <div class="fg"><label class="lbl">Payment Method</label>
+            <select id="pmtMethod"><option>Bank Transfer</option><option>Cash</option><option>Cheque</option><option>Mobile Money</option></select>
+          </div>
+          <div class="fg"><label class="lbl">Reference / Cheque #</label><input id="pmtRef" placeholder="e.g. CHQ-001234"></div>
+        </div>
+        <button class="btn btn-p" onclick="savePayment()"><i class="ti ti-check"></i> Record Payment</button>
+        <span id="pmtSt" style="font-size:12px;margin-left:8px;"></span>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title"><i class="ti ti-list"></i> Payment Records</div>
+          <div class="date-row" style="margin:0;">
+            <div class="fg"><label class="lbl">From</label><input type="date" id="pmtFFrom"></div>
+            <div class="fg"><label class="lbl">To</label><input type="date" id="pmtFTo"></div>
+            <button class="btn btn-p btn-sm" onclick="loadPayments()"><i class="ti ti-search"></i></button>
+          </div>
+        </div>
+        <div id="pmtTable"><div class="empty">No payments yet.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Journal Entries -->
+  <div class="fin-section" id="fin-journal">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:1rem;"><i class="ti ti-notebook"></i> New Journal Entry (Double Entry)</div>
+      <div class="fg2" style="margin-bottom:8px;">
+        <div class="fg"><label class="lbl">Date *</label><input type="date" id="jeDate"></div>
+        <div class="fg"><label class="lbl">Journal # (Auto)</label><input id="jeNum" readonly style="background:#F4F6FA;color:#4527A0;font-weight:600;"></div>
+      </div>
+      <div class="fg" style="margin-bottom:8px;"><label class="lbl">Narration / Description *</label><input id="jeNarration" placeholder="e.g. Correction of misposted revenue"></div>
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <label class="lbl" style="margin:0;">Journal Lines</label>
+          <button class="btn btn-sm" onclick="addJELine()"><i class="ti ti-plus"></i> Add Line</button>
+        </div>
+        <div id="jeLines"></div>
+        <div id="jeBalance" style="font-size:12px;font-weight:700;margin-top:6px;padding:6px 10px;background:#F7F9FC;border-radius:6px;"></div>
+      </div>
+      <button class="btn btn-p" onclick="saveJournalEntry()"><i class="ti ti-check"></i> Post Journal Entry</button>
+      <span id="jeSt" style="font-size:12px;margin-left:8px;"></span>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="ti ti-list"></i> Journal Entry Records</div>
+        <div class="date-row" style="margin:0;">
+          <div class="fg"><label class="lbl">From</label><input type="date" id="jeFFrom"></div>
+          <div class="fg"><label class="lbl">To</label><input type="date" id="jeFTo"></div>
+          <button class="btn btn-p btn-sm" onclick="loadJournalEntries()"><i class="ti ti-search"></i></button>
+        </div>
+      </div>
+      <div id="jeTable"><div class="empty">No journal entries yet.</div></div>
+    </div>
+  </div>
+
+  <!-- Financial Reports -->
+  <div class="fin-section" id="fin-fin-reports">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:.85rem;"><i class="ti ti-calendar"></i> Current Period</div>
+      <div class="date-row" style="margin-bottom:1rem;">
+        <div class="fg"><label class="lbl">From</label><input type="date" id="finRptFrom"></div>
+        <div class="fg"><label class="lbl">To</label><input type="date" id="finRptTo"></div>
+      </div>
+      <div class="card-title" style="margin-bottom:.85rem;"><i class="ti ti-calendar-minus"></i> Comparison Period</div>
+      <div class="date-row" style="margin-bottom:1rem;">
+        <div class="fg"><label class="lbl">From</label><input type="date" id="finRptFrom2"></div>
+        <div class="fg"><label class="lbl">To</label><input type="date" id="finRptTo2"></div>
+      </div>
+      <div class="card-title" style="margin-bottom:.5rem;font-size:11px;"><i class="ti ti-report-analytics"></i> Select Report</div>
+      <div class="rpt-selector">
+        <button class="btn btn-sm" onclick="genReport('gl')"><i class="ti ti-book"></i> General Ledger</button>
+        <button class="btn btn-sm" onclick="genReport('cashbook')"><i class="ti ti-cash"></i> Cashbook</button>
+        <button class="btn btn-sm" onclick="genReport('tb')"><i class="ti ti-scale"></i> Trial Balance</button>
+        <button class="btn btn-sm" onclick="genReport('sopl')"><i class="ti ti-trending-up"></i> Statement of Financial Performance</button>
+        <button class="btn btn-sm" onclick="genReport('sofp')"><i class="ti ti-building-bank"></i> Statement of Financial Position</button>
+        <button class="btn btn-sm" onclick="genReport('scf')"><i class="ti ti-arrows-exchange"></i> Statement of Cash Flows</button>
+      </div>
+    </div>
+    <div id="finReportOut"></div>
+  </div>
+</div>
+
+<!-- USER MANUAL -->
+<div class="page" id="page-manual">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:.5rem;"><i class="ti ti-book"></i> RJOA MIS User Manual</div>
+    <div style="font-size:11px;color:#6B7A8D;margin-bottom:1rem;">Version 5.0 — Rwanda Judicial Officers Association Meal Information System</div>
+    <div class="manual-nav" id="manualNav"></div>
+  </div>
+  <div class="card" id="manualContent"></div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+/* ══ CONFIG ══ */
+let PRICES = {Tea:1000, Milk:1000, Lunch:2500};
+const ICONS = {Tea:'🍵', Milk:'🥛', Lunch:'🍽️'};
+const PLAN_ITEMS = {full:['Tea','Milk','Lunch'], lunch:['Lunch'], beverages:['Tea','Milk']};
+
+let workers=[], currentUser=null, selWorker=null, selMeal=null;
+let camStream=null, camRAF=null, scanCanvas=null, scanCtx=null;
+let currentLogs=[], invoiceData=null, todayDups={};
+let chartInstances={};
+let selectedLogIds=new Set();
+let coaAccounts=[];
+
+/* ══ DB HELPERS ══ */
+// Wait for Firebase to initialise
+function waitForDB() {
+  return new Promise(resolve => {
+    if(window._dbReady) { resolve(); return; }
+    document.addEventListener('db-ready', resolve, {once:true});
+    setTimeout(resolve, 8000); // fallback
+  });
+}
+const DB = {
+  async set(col,id,data){ await window._db.set(col,id,data); },
+  async get(col,id){ return await window._db.get(col,id); },
+  async del(col,id){ await window._db.del(col,id); },
+  async list(col){ return await window._db.list(col); },
+  async listWhere(col,f,op,v){ return await window._db.listWhere(col,f,op,v); }
+};
+
+/* ══ UTILS ══ */
+const ini = n => (n||'').split(' ').map(p=>p[0]||'').join('').slice(0,2).toUpperCase();
+const today = () => new Date().toISOString().split('T')[0];
+const nowTime = () => new Date().toTimeString().slice(0,5);
+const rwf = n => 'RWF ' + Number(n).toLocaleString();
+const monthStart = () => today().slice(0,7)+'-01';
+
+function toast(msg,dur=2700){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',dur);}
+function setStatus(ok){document.getElementById('sdot').style.background=ok?'#4ADE80':'#F87171';document.getElementById('stxt').textContent=ok?'Live':'Offline';}
+
+/* ══ OFFLINE ══ */
+window.addEventListener('online',  () => { document.getElementById('offlineBanner').style.display='none';  setStatus(true); });
+window.addEventListener('offline', () => { document.getElementById('offlineBanner').style.display='block'; setStatus(false); });
+
+/* ══ PWA INSTALL ══ */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  if(!localStorage.getItem('pwa-dismissed')) document.getElementById('installBanner').classList.add('show');
+});
+function installPWA(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{deferredPrompt=null; dismissInstall();}); } }
+function dismissInstall(){ document.getElementById('installBanner').classList.remove('show'); localStorage.setItem('pwa-dismissed','1'); }
+window.addEventListener('appinstalled', dismissInstall);
+
+/* ══ AUTH ══ */
+async function getUsers(){
+  let users = await DB.get('sys','users');
+  if(!users){
+    users = {admin:{password:'rjoa2024',role:'admin',displayName:'Administrator'}};
+    await DB.set('sys','users',users);
+  }
+  return users;
+}
+
+async function doLogin(){
+  const u=document.getElementById('lu').value.trim();
+  const p=document.getElementById('lp').value;
+  const errEl=document.getElementById('lerr');
+  errEl.textContent='';
+  const btn=document.getElementById('loginBtn');
+  btn.disabled=true; btn.textContent='Signing in…';
+  try {
+    const users = await getUsers();
+    if(users[u] && users[u].password===p){
+      currentUser={username:u,...users[u]};
+      sessionStorage.setItem('rjoa_sess',JSON.stringify({u,ts:new Date().toISOString()}));
+      document.getElementById('loginScreen').classList.remove('show');
+      document.getElementById('app').style.display='block';
+      applyRole(); await initApp();
+    } else {
+      errEl.textContent='Incorrect username or password.';
+      document.getElementById('lp').value='';
+    }
+  } catch(e) {
+    errEl.textContent='Connection error. Check Firebase config.';
+  }
+  btn.disabled=false; btn.textContent='Sign In →';
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('loginScreen').classList.contains('show')) doLogin(); });
+
+function applyRole(){
+  const isAdmin = currentUser.role==='admin';
+  document.querySelectorAll('.admin-only').forEach(el=>el.style.display=isAdmin?'flex':'none');
+  document.getElementById('topAv').textContent=ini(currentUser.displayName||currentUser.username);
+  document.getElementById('topName').textContent=currentUser.displayName||currentUser.username;
+}
+
+function doLogout(){
+  stopCam(); sessionStorage.removeItem('rjoa_sess'); currentUser=null;
+  document.getElementById('loginScreen').classList.add('show');
+  document.getElementById('app').style.display='none';
+  document.getElementById('lu').value=''; document.getElementById('lp').value='';
+}
+
+async function restoreSession(){
+  const sess=sessionStorage.getItem('rjoa_sess');
+  if(!sess) return false;
+  const {u}=JSON.parse(sess);
+  try { const users=await getUsers(); if(users[u]){currentUser={username:u,...users[u]};return true;} } catch{}
+  return false;
+}
+
+async function changePassword(){
+  const old=document.getElementById('cpOld').value;
+  const n1=document.getElementById('cpNew').value;
+  const n2=document.getElementById('cpConf').value;
+  const msgEl=document.getElementById('cpMsg');
+  const users=await getUsers();
+  if(users[currentUser.username].password!==old){msgEl.textContent='❌ Current password incorrect.';msgEl.style.color='#B83232';return;}
+  if(n1.length<6){msgEl.textContent='❌ Min 6 characters.';msgEl.style.color='#B83232';return;}
+  if(n1!==n2){msgEl.textContent='❌ Passwords do not match.';msgEl.style.color='#B83232';return;}
+  users[currentUser.username].password=n1;
+  await DB.set('sys','users',users);
+  msgEl.textContent='✓ Password updated.'; msgEl.style.color='#065F46';
+  ['cpOld','cpNew','cpConf'].forEach(id=>document.getElementById(id).value='');
+  setTimeout(()=>msgEl.textContent='',3000); toast('✓ Password changed');
+}
+
+/* ══ USERS ══ */
+async function addUser(){
+  const u=document.getElementById('nuUser').value.trim().toLowerCase();
+  const r=document.getElementById('nuRole').value;
+  const p=document.getElementById('nuPass').value;
+  if(!u||!p){alert('Username and password required.');return;}
+  if(p.length<6){alert('Min 6 characters.');return;}
+  const users=await getUsers();
+  if(users[u]){alert('Username already exists.');return;}
+  users[u]={password:p,role:r,displayName:u};
+  await DB.set('sys','users',users);
+  document.getElementById('nuUser').value=''; document.getElementById('nuPass').value='';
+  await renderUserList(); toast('✓ User "'+u+'" created ('+r+')');
+}
+async function removeUser(u){
+  if(u===currentUser.username){alert('Cannot delete your own account.');return;}
+  if(!confirm('Delete user "'+u+'"?'))return;
+  const users=await getUsers(); delete users[u];
+  await DB.set('sys','users',users); await renderUserList(); toast('User "'+u+'" deleted');
+}
+async function renderUserList(){
+  const el=document.getElementById('userList');
+  const users=await getUsers();
+  const list=Object.entries(users);
+  if(!list.length){el.innerHTML='<div class="empty">No users</div>';return;}
+  el.innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Username</th><th>Role</th><th></th></tr></thead><tbody>${
+    list.map(([u,d])=>`<tr>
+      <td><div style="display:flex;align-items:center;gap:7px;"><div class="av" style="width:24px;height:24px;font-size:9px;">${ini(d.displayName||u)}</div><b>${u}</b>${u===currentUser.username?' <span style="font-size:10px;color:#6B7A8D;">(you)</span>':''}</div></td>
+      <td><span class="badge ${d.role==='admin'?'b-admin':'b-staff'}">${d.role}</span></td>
+      <td>${u!==currentUser.username?`<button class="btn btn-sm btn-d" onclick="removeUser('${u}')"><i class="ti ti-trash"></i></button>`:'—'}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ══ PRICES ══ */
+async function loadPrices(){
+  const p=await DB.get('sys','prices'); if(p) PRICES=p;
+}
+async function savePrices(){
+  PRICES={Tea:parseInt(document.getElementById('pTea').value)||1000,Milk:parseInt(document.getElementById('pMilk').value)||1000,Lunch:parseInt(document.getElementById('pLunch').value)||2500};
+  await DB.set('sys','prices',PRICES);
+  document.getElementById('priceMsg').textContent='✓ Saved'; document.getElementById('priceMsg').style.color='#065F46';
+  setTimeout(()=>document.getElementById('priceMsg').textContent='',2500); toast('✓ Prices saved');
+}
+
+/* ══ WORKERS ══ */
+async function loadWorkers(){
+  const el=document.getElementById('workerTable');
+  if(el) el.innerHTML='<div class="loading"><span class="spinner"></span>Loading…</div>';
+  workers=(await DB.list('workers')).sort((a,b)=>a.name.localeCompare(b.name));
+  setStatus(true); renderWT(); populatePick();
+}
+function renderWT(){
+  const el=document.getElementById('workerTable'); if(!el) return;
+  const f=document.getElementById('wFilter')?.value||'all';
+  const q=(document.getElementById('wSearch')?.value||'').toLowerCase();
+  let list=workers.filter(w=>f==='all'?true:f==='active'?w.active!==false:w.active===false);
+  if(q) list=list.filter(w=>w.name.toLowerCase().includes(q)||w.empId.toLowerCase().includes(q)||(w.dept||'').toLowerCase().includes(q));
+  if(!list.length){el.innerHTML='<div class="empty">No workers found.</div>';return;}
+  const pc=p=>p==='full'?'<span class="chip ch-full">Full</span>':p==='lunch'?'<span class="chip ch-lunch">Lunch</span>':'<span class="chip ch-bev">Beverages</span>';
+  el.innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Name</th><th>ID</th><th>Dept</th><th>Position</th><th>Plan</th><th>Status</th><th>QR</th><th>Actions</th></tr></thead>
+    <tbody>${list.map((w,i)=>`<tr style="${w.active===false?'opacity:.55':''}">
+      <td class="mono" style="color:#B0BAC7;">${String(i+1).padStart(2,'0')}</td>
+      <td><div style="display:flex;align-items:center;gap:7px;"><div class="av">${ini(w.name)}</div><span style="font-weight:500;">${w.name}</span></div></td>
+      <td class="mono" style="color:#1B6CA8;font-size:11px;">${w.empId}</td>
+      <td style="color:#6B7A8D;">${w.dept||'—'}</td>
+      <td>${w.position||'—'}</td>
+      <td>${pc(w.plan)}</td>
+      <td><span class="chip ${w.active===false?'ch-inactive':'ch-active'}">${w.active===false?'Inactive':'Active'}</span></td>
+      <td><button class="btn btn-sm" onclick="viewQR('${w.id}')"><i class="ti ti-qrcode"></i></button></td>
+      <td style="display:flex;gap:4px;padding-top:9px;flex-wrap:wrap;">
+        <button class="btn btn-sm ${w.active===false?'btn-g':'btn-warn'}" onclick="toggleWorker('${w.id}','${w.active===false?'activate':'deactivate'}')">
+          <i class="ti ${w.active===false?'ti-player-play':'ti-player-pause'}"></i> ${w.active===false?'Activate':'Deactivate'}
+        </button>
+        <button class="btn btn-sm btn-d" onclick="removeWorker('${w.id}')"><i class="ti ti-trash"></i></button>
+      </td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+async function addWorker(){
+  const name=document.getElementById('wName').value.trim();
+  const dept=document.getElementById('wDept').value.trim();
+  const position=document.getElementById('wPos').value.trim();
+  const plan=document.getElementById('wPlan').value;
+  const stEl=document.getElementById('addSt');
+  if(!name){alert('Worker name is required.');return;}
+  const btn=document.getElementById('addBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Saving…';
+  workers=await DB.list('workers');
+  const empId=await generateEmpId();
+  const w={id:'w'+Date.now()+Math.random().toString(36).slice(2,5),name,empId,dept,position,plan,active:true,createdAt:new Date().toISOString()};
+  await DB.set('workers',w.id,w);
+  btn.disabled=false; btn.innerHTML='<i class="ti ti-user-plus"></i> Register & Generate QR';
+  ['wName','wDept','wPos'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  document.getElementById('wEmpId').value='';
+  stEl.textContent='✓ Saved! ID: '+empId; stEl.style.color='#065F46';
+  setTimeout(()=>stEl.textContent='',4000);
+  await loadWorkers(); toast('✓ '+name+' registered ('+empId+')'); viewQR(w.id);
+}
+async function generateEmpId(){
+  const now=new Date();
+  const y=now.getFullYear();
+  const m=String(now.getMonth()+1).padStart(2,'0');
+  const d=String(now.getDate()).padStart(2,'0');
+  let counter=await DB.get('sys','empCounter');
+  if(!counter) counter={next:1};
+  const num=String(counter.next).padStart(4,'0');
+  counter.next=Math.min(counter.next+1,5000);
+  await DB.set('sys','empCounter',counter);
+  return 'RJOA'+y+m+d+num;
+}
+async function toggleWorker(id,action){
+  const w=workers.find(x=>x.id===id); if(!w) return;
+  if(!confirm((action==='deactivate'?'Deactivate ':'Activate ')+w.name+'?'))return;
+  w.active=action!=='deactivate';
+  await DB.set('workers',id,w); await loadWorkers();
+  toast((action==='deactivate'?'⏸ Deactivated: ':'▶ Activated: ')+w.name);
+}
+async function removeWorker(id){
+  if(!confirm('Remove worker? Logs preserved.'))return;
+  await DB.del('workers',id); await loadWorkers(); toast('Worker removed');
+}
+function viewQR(id){
+  const w=workers.find(x=>x.id===id); if(!w){alert('Worker not found.');return;}
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;background:rgba(11,35,64,.75);display:flex;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(2px);';
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:2rem;max-width:290px;width:92%;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.35);">
+    <div style="font-size:9px;font-weight:700;letter-spacing:.7px;color:#6B7A8D;text-transform:uppercase;margin-bottom:6px;">RJOA MIS — Worker Badge</div>
+    <div style="font-size:15px;font-weight:700;color:#1A2332;margin-bottom:2px;">${w.name}</div>
+    <div class="mono" style="font-size:11px;color:#1B6CA8;margin-bottom:2px;">${w.empId}</div>
+    <div style="font-size:11px;color:#6B7A8D;margin-bottom:14px;">${[w.position,w.dept].filter(Boolean).join(' · ')||'—'}</div>
+    <div id="qrWrap" style="display:inline-block;padding:12px;border:2px solid #0B2340;border-radius:10px;margin-bottom:10px;"></div>
+    <div style="font-size:10px;color:#B0BAC7;margin-bottom:14px;">Hold QR to camera at counter</div>
+    <button onclick="this.closest('[style]').remove()" class="btn" style="width:100%;justify-content:center;"><i class="ti ti-x"></i> Close</button>
+  </div>`;
+  document.body.appendChild(ov);
+  new QRCode(document.getElementById('qrWrap'),{text:JSON.stringify({id:w.id,name:w.name,empId:w.empId}),width:165,height:165,colorDark:'#0B2340',colorLight:'#ffffff'});
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+}
+function showRJOAQR(){
+  const appUrl=window.location.origin||window.location.href.split('?')[0];
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;background:rgba(11,35,64,.75);display:flex;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(2px);';
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:2rem;max-width:340px;width:92%;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.35);">
+    <div style="font-size:9px;font-weight:700;letter-spacing:.7px;color:#6B7A8D;text-transform:uppercase;margin-bottom:6px;">RJOA MIS — Master QR Code</div>
+    <div style="font-size:17px;font-weight:700;color:#1A2332;margin-bottom:2px;">Rwanda Judicial Officers Association</div>
+    <div style="font-size:11px;color:#6B7A8D;margin-bottom:14px;">Scan this code to access RJOA MIS on your phone</div>
+    <div id="rjoaQrWrap" style="display:inline-block;padding:16px;border:3px solid #0B2340;border-radius:12px;margin-bottom:10px;background:#fff;"></div>
+    <div style="font-size:11px;color:#1B6CA8;font-weight:600;margin-bottom:8px;word-break:break-all;">${appUrl}</div>
+    <div style="font-size:10px;color:#B0BAC7;margin-bottom:14px;">Workers scan this QR code to open the RJOA MIS app on their phones.<br>Once opened, workers can scan their personal worker QR badge at the check-in counter.</div>
+    <button onclick="this.closest('[style]').remove()" class="btn" style="width:100%;justify-content:center;"><i class="ti ti-x"></i> Close</button>
+  </div>`;
+  document.body.appendChild(ov);
+  new QRCode(document.getElementById('rjoaQrWrap'),{text:appUrl,width:200,height:200,colorDark:'#0B2340',colorLight:'#ffffff'});
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+}
+
+/* ══ CAMERA ══ */
+function switchTab(tab){
+  document.getElementById('tabM').classList.toggle('active',tab==='manual');
+  document.getElementById('tabC').classList.toggle('active',tab==='camera');
+  document.getElementById('manualTab').style.display=tab==='manual'?'block':'none';
+  document.getElementById('cameraTab').style.display=tab==='camera'?'block':'none';
+  if(tab==='camera') startCam(); else stopCam();
+}
+async function startCam(){
+  const res=document.getElementById('camRes'); res.className='cam-res'; res.textContent='';
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+    const v=document.getElementById('camVideo'); v.srcObject=camStream; await v.play();
+    scanCanvas=document.createElement('canvas'); scanCtx=scanCanvas.getContext('2d'); scanLoop();
+  }catch(e){res.textContent='Camera error: '+e.message; res.className='cam-res err';}
+}
+function stopCam(){
+  if(camRAF){cancelAnimationFrame(camRAF);camRAF=null;}
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+}
+function scanLoop(){
+  const v=document.getElementById('camVideo'); if(!v||!camStream) return;
+  if(v.readyState===v.HAVE_ENOUGH_DATA){
+    scanCanvas.width=v.videoWidth; scanCanvas.height=v.videoHeight; scanCtx.drawImage(v,0,0);
+    const d=scanCtx.getImageData(0,0,scanCanvas.width,scanCanvas.height);
+    const code=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});
+    if(code){
+      try{
+        const parsed=JSON.parse(code.data);
+        if(parsed.id){
+          const w=workers.find(x=>x.id===parsed.id);
+          if(w){stopCam();switchTab('manual');document.getElementById('workerPick').value=w.id;pickWorker(w.id);return;}
+        }
+      }catch{}
+      const res=document.getElementById('camRes'); res.textContent='QR not recognised.'; res.className='cam-res err';
+    }
+  }
+  camRAF=requestAnimationFrame(scanLoop);
+}
+
+/* ══ CHECK-IN ══ */
+function populatePick(){
+  const sel=document.getElementById('workerPick'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— Choose worker —</option>';
+  workers.filter(w=>w.active!==false).forEach(w=>{const o=document.createElement('option');o.value=w.id;o.textContent=w.name+' ('+w.empId+')';sel.appendChild(o);});
+  if(cur) sel.value=cur;
+}
+async function initScan(){ await loadWorkers(); await updateStats(); }
+async function updateStats(){
+  const logs=await DB.listWhere('logs','date','==',today());
+  let total=0,bev=0,lunch=0;
+  logs.forEach(l=>{if(!l.deleted){total++;if(l.item==='Lunch')lunch++;else bev++;}});
+  document.getElementById('s-today').textContent=total;
+  document.getElementById('s-workers').textContent=workers.filter(w=>w.active!==false).length;
+  document.getElementById('s-bev').textContent=bev;
+  document.getElementById('s-lunch').textContent=lunch;
+}
+async function pickWorker(id){
+  if(!id){clearCI();return;}
+  selWorker=workers.find(w=>w.id===id); if(!selWorker) return;
+  if(selWorker.active===false){alert('Worker is inactive.');document.getElementById('workerPick').value='';return;}
+  selMeal=null;
+  document.getElementById('ciPanel').style.display='block';
+  document.getElementById('ci-av').textContent=ini(selWorker.name);
+  document.getElementById('ci-name').textContent=selWorker.name;
+  document.getElementById('ci-meta').textContent=[selWorker.position,selWorker.dept,selWorker.empId].filter(Boolean).join(' · ');
+  document.getElementById('okBox').classList.remove('show');
+  document.getElementById('confBtn').style.display='none';
+  await checkDups(); renderMeals();
+}
+async function checkDups(){
+  todayDups={};
+  const logs=await DB.listWhere('logs','date','==',today());
+  logs.forEach(l=>{if(!l.deleted&&l.workerId===selWorker.id) todayDups[l.item]=true;});
+  const wb=document.getElementById('warnBox');
+  const already=Object.keys(todayDups);
+  if(already.length){
+    document.getElementById('warnMsg').textContent='Already checked in today: '+already.map(i=>ICONS[i]+' '+i).join(', ');
+    wb.classList.add('show');
+  } else { wb.classList.remove('show'); }
+}
+function renderMeals(){
+  const items=PLAN_ITEMS[selWorker.plan];
+  document.getElementById('mealBtns').innerHTML=items.map(item=>`
+    <button class="meal-opt ${selMeal===item?'sel':''}" onclick="selMealFn('${item}')">
+      <span style="font-size:22px;width:34px;text-align:center;">${ICONS[item]}</span>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:600;color:#1A2332;text-align:left;">${item} ${todayDups[item]?'<span style="font-size:10px;color:#B45309;">⚠ already logged</span>':''}</div>
+        <div style="font-size:11px;color:#6B7A8D;text-align:left;">${rwf(PRICES[item])}</div>
+      </div>
+      <i class="ti ${selMeal===item?'ti-circle-check':'ti-circle'}" style="color:${selMeal===item?'#0B2340':'#D8E0EA'};font-size:18px;"></i>
+    </button>`).join('');
+}
+function selMealFn(item){
+  if(todayDups[item]&&!confirm(selWorker.name+' already logged '+item+' today.\nRecord again?'))return;
+  selMeal=item; renderMeals(); document.getElementById('confBtn').style.display='flex';
+}
+async function doCI(){
+  if(!selWorker||!selMeal) return;
+  const btn=document.getElementById('confBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Saving…';
+  const now=new Date();
+  const entry={id:'log'+Date.now()+Math.random().toString(36).slice(2,5),workerId:selWorker.id,workerName:selWorker.name,dept:selWorker.dept||'',position:selWorker.position||'',empId:selWorker.empId,item:selMeal,price:PRICES[selMeal],date:today(),time:nowTime(),ts:now.toISOString()};
+  try {
+    await DB.set('logs',entry.id,entry);
+    await syncCheckInRevenue(entry);
+    document.getElementById('okMsg').textContent=ICONS[selMeal]+' '+entry.item+' logged for '+selWorker.name;
+    document.getElementById('okTime').textContent=now.toLocaleTimeString()+' · '+rwf(entry.price);
+    document.getElementById('okBox').classList.add('show');
+    btn.style.display='none';
+    toast('✓ '+entry.item+' checked in · '+selWorker.name);
+    await updateStats(); setTimeout(clearCI,2400);
+  } catch(e) { alert('Save failed. Check connection.'); btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Confirm Check-in'; }
+}
+function clearCI(){
+  selWorker=null; selMeal=null; todayDups={};
+  const wp=document.getElementById('workerPick'); if(wp) wp.value='';
+  const cp=document.getElementById('ciPanel'); if(cp) cp.style.display='none';
+  const ob=document.getElementById('okBox'); if(ob) ob.classList.remove('show');
+  const wb=document.getElementById('warnBox'); if(wb) wb.classList.remove('show');
+}
+
+/* ══ NAV ══ */
+function gotoPage(id,btn){
+  stopCam();
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='scan') initScan();
+  if(id==='workers') loadWorkers();
+  if(id==='reports') initReports();
+  if(id==='logs') initLogs();
+  if(id==='invoice') initInvoice();
+  if(id==='settings') initSettings();
+  if(id==='finance') initFinance();
+  if(id==='manual') initManual();
+}
+
+/* ══ REPORTS ══ */
+function destroyChart(id){if(chartInstances[id]){chartInstances[id].destroy();delete chartInstances[id];}}
+function setReportRange(preset){
+  const t=new Date(), ts=d=>d.toISOString().split('T')[0];
+  if(preset==='today'){document.getElementById('rFrom').value=today();document.getElementById('rTo').value=today();}
+  else if(preset==='week'){const d=new Date(t);d.setDate(t.getDate()-(t.getDay()===0?6:t.getDay()-1));document.getElementById('rFrom').value=ts(d);document.getElementById('rTo').value=today();}
+  else if(preset==='month'){document.getElementById('rFrom').value=monthStart();document.getElementById('rTo').value=today();}
+  else if(preset==='last-month'){const y=t.getMonth()===0?t.getFullYear()-1:t.getFullYear(),m=t.getMonth()===0?12:t.getMonth();document.getElementById('rFrom').value=ts(new Date(y,m-1,1));document.getElementById('rTo').value=ts(new Date(y,m,0));}
+  loadReports();
+}
+function initReports(){ document.getElementById('rFrom').value=monthStart(); document.getElementById('rTo').value=today(); loadReports(); }
+async function loadReports(){
+  const from=document.getElementById('rFrom').value, to=document.getElementById('rTo').value;
+  const allLogs=await DB.list('logs');
+  const logs=allLogs.filter(l=>!l.deleted&&l.date>=from&&l.date<=to).sort((a,b)=>a.date.localeCompare(b.date));
+  const total=logs.length, revenue=logs.reduce((s,l)=>s+l.price,0);
+  const wc={}; logs.forEach(l=>{wc[l.workerName]=(wc[l.workerName]||0)+1;});
+  const topW=Object.entries(wc).sort((a,b)=>b[1]-a[1])[0];
+  const days=new Set(logs.map(l=>l.date)).size||1;
+  document.getElementById('r-total').textContent=total;
+  document.getElementById('r-rev').textContent='RWF '+revenue.toLocaleString();
+  document.getElementById('r-top').textContent=topW?topW[0].split(' ')[0]:'—';
+  document.getElementById('r-avg').textContent=(total/days).toFixed(1);
+  const dm={}; logs.forEach(l=>{dm[l.date]=(dm[l.date]||0)+1;});
+  const dl=Object.keys(dm).sort();
+  destroyChart('daily');
+  chartInstances['daily']=new Chart(document.getElementById('chartDaily'),{type:'bar',data:{labels:dl.map(d=>d.slice(5)),datasets:[{label:'Check-ins',data:dl.map(d=>dm[d]),backgroundColor:'#1B6CA8',borderRadius:4}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+  const tea=logs.filter(l=>l.item==='Tea').length, milk=logs.filter(l=>l.item==='Milk').length, lunch=logs.filter(l=>l.item==='Lunch').length;
+  destroyChart('items');
+  chartInstances['items']=new Chart(document.getElementById('chartItems'),{type:'doughnut',data:{labels:['Tea','Milk','Lunch'],datasets:[{data:[tea,milk,lunch],backgroundColor:['#2E7D32','#1565C0','#E65100'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,plugins:{legend:{position:'bottom'}}}});
+  const topList=Object.entries(wc).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  destroyChart('workers');
+  chartInstances['workers']=new Chart(document.getElementById('chartWorkers'),{type:'bar',data:{labels:topList.map(([n])=>n.split(' ')[0]),datasets:[{label:'Check-ins',data:topList.map(([,c])=>c),backgroundColor:'#0B2340',borderRadius:4}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{stepSize:1}}}}});
+  destroyChart('revenue');
+  chartInstances['revenue']=new Chart(document.getElementById('chartRevenue'),{type:'bar',data:{labels:['Tea','Milk','Lunch'],datasets:[{label:'RWF',data:[tea*PRICES.Tea,milk*PRICES.Milk,lunch*PRICES.Lunch],backgroundColor:['#2E7D32','#1565C0','#E65100'],borderRadius:5}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+  const weeks={};
+  logs.forEach(l=>{const d=new Date(l.date),wd=d.getDay(),diff=d.getDate()-wd+(wd===0?-6:1),wk=new Date(new Date(l.date).setDate(diff)).toISOString().split('T')[0];
+    if(!weeks[wk])weeks[wk]={Tea:0,Milk:0,Lunch:0,total:0,days:new Set()};
+    weeks[wk][l.item]=(weeks[wk][l.item]||0)+1; weeks[wk].total+=l.price; weeks[wk].days.add(l.date);
+  });
+  const wEl=document.getElementById('weeklySummary');
+  if(!Object.keys(weeks).length){wEl.innerHTML='<div class="empty">No data</div>';return;}
+  wEl.innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Week of</th><th style="text-align:center;">🍵 Tea</th><th style="text-align:center;">🥛 Milk</th><th style="text-align:center;">🍽️ Lunch</th><th style="text-align:center;">Days</th><th style="text-align:right;">Revenue</th></tr></thead><tbody>${
+    Object.entries(weeks).sort().map(([wk,d])=>`<tr><td class="mono" style="font-size:11px;">${wk}</td><td style="text-align:center;">${d.Tea}</td><td style="text-align:center;">${d.Milk}</td><td style="text-align:center;">${d.Lunch}</td><td style="text-align:center;">${d.days.size}</td><td style="text-align:right;font-weight:700;" class="mono">${rwf(d.total)}</td></tr>`).join('')
+  }</tbody></table></div>`;
+}
+
+/* ══ LOGS ══ */
+async function initLogs(){
+  document.getElementById('fFrom').value=monthStart(); document.getElementById('fTo').value=today();
+  const sel=document.getElementById('fWorker'); sel.innerHTML='<option value="">All workers</option>';
+  workers.forEach(w=>{const o=document.createElement('option');o.value=w.id;o.textContent=w.name;sel.appendChild(o);});
+  await loadLogs();
+}
+async function loadLogs(){
+  document.getElementById('logsBody').innerHTML='<div class="loading"><span class="spinner"></span>Loading…</div>';
+  document.getElementById('xlBtn').style.display='none';
+  const dsb=document.getElementById('delSelBtn'); if(dsb) dsb.style.display='none';
+  selectedLogIds.clear();
+  const from=document.getElementById('fFrom').value, to=document.getElementById('fTo').value;
+  const iF=document.getElementById('fItem').value, wF=document.getElementById('fWorker').value;
+  const all=await DB.list('logs');
+  currentLogs=all.filter(l=>{
+    if(l.deleted) return false;
+    if(from&&l.date<from)return false; if(to&&l.date>to)return false;
+    if(iF&&l.item!==iF)return false; if(wF&&l.workerId!==wF)return false; return true;
+  }).sort((a,b)=>b.ts.localeCompare(a.ts));
+  const el=document.getElementById('logsBody');
+  if(!currentLogs.length){el.innerHTML='<div class="empty">No records match filters.</div>';return;}
+  const total=currentLogs.reduce((s,l)=>s+l.price,0);
+  document.getElementById('xlBtn').style.display='inline-flex';
+  const isAdmin=currentUser&&currentUser.role==='admin';
+  el.innerHTML=`<div style="font-size:11px;color:#6B7A8D;margin-bottom:8px;font-weight:600;">${currentLogs.length} records · Total: <span style="color:#1B6CA8;">${rwf(total)}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr>${isAdmin?'<th><input type="checkbox" onchange="toggleAllLogs(this.checked)"></th>':''}<th>Worker</th><th>ID</th><th>Position</th><th>Dept</th><th>Item</th><th>Date</th><th>Time</th><th style="text-align:right;">Amount</th>${isAdmin?'<th></th>':''}</tr></thead>
+    <tbody>${currentLogs.map(l=>`<tr id="logrow-${l.id}">
+      ${isAdmin?`<td><input type="checkbox" class="log-chk" value="${l.id}" onchange="toggleLogSel('${l.id}',this.checked)"></td>`:''}
+      <td><div style="display:flex;align-items:center;gap:6px;"><div class="av" style="width:24px;height:24px;font-size:9px;">${ini(l.workerName)}</div><span style="font-weight:500;">${l.workerName}</span></div></td>
+      <td class="mono" style="font-size:10px;color:#1B6CA8;">${l.empId||'—'}</td>
+      <td style="font-size:11px;color:#6B7A8D;">${l.position||'—'}</td>
+      <td style="font-size:11px;color:#6B7A8D;">${l.dept||'—'}</td>
+      <td><span class="badge b-${l.item.toLowerCase()}">${ICONS[l.item]} ${l.item}</span></td>
+      <td class="mono" style="font-size:11px;">${l.date}</td>
+      <td class="mono" style="font-size:11px;">${l.time}</td>
+      <td style="text-align:right;font-weight:700;" class="mono">${rwf(l.price)}</td>
+      ${isAdmin?`<td><button class="btn btn-sm btn-d" onclick="deleteSingleLog('${l.id}')"><i class="ti ti-trash"></i></button></td>`:''}
+    </tr>`).join('')}</tbody></table></div>`;
+  await loadDeletedLogsInfo();
+}
+function toggleLogSel(id,checked){
+  if(checked) selectedLogIds.add(id); else selectedLogIds.delete(id);
+  const dsb=document.getElementById('delSelBtn');
+  if(dsb) dsb.style.display=selectedLogIds.size>0?'inline-flex':'none';
+}
+function toggleAllLogs(checked){
+  document.querySelectorAll('.log-chk').forEach(cb=>{cb.checked=checked;toggleLogSel(cb.value,checked);});
+}
+async function deleteSingleLog(id){
+  if(!confirm('Delete this log entry? A deletion timestamp will be recorded.'))return;
+  const log=currentLogs.find(l=>l.id===id);
+  if(log){
+    log.deleted=true;
+    log.deletedAt=new Date().toISOString();
+    log.deletedBy=currentUser.username;
+    await DB.set('logs',id,log);
+  }
+  await loadLogs(); toast('Log deleted — timestamp recorded');
+}
+async function deleteSelectedLogs(){
+  if(!selectedLogIds.size)return;
+  if(!confirm('Delete '+selectedLogIds.size+' selected log(s)? Deletion timestamps will be recorded.'))return;
+  const now=new Date().toISOString();
+  for(const id of selectedLogIds){
+    const log=currentLogs.find(l=>l.id===id);
+    if(log){
+      log.deleted=true;
+      log.deletedAt=now;
+      log.deletedBy=currentUser.username;
+      await DB.set('logs',id,log);
+    }
+  }
+  toast(selectedLogIds.size+' logs deleted — timestamps recorded');
+  await loadLogs();
+}
+async function loadDeletedLogsInfo(){
+  const el=document.getElementById('deletedLogsInfo');
+  if(!el||!currentUser||currentUser.role!=='admin'){if(el)el.style.display='none';return;}
+  const all=await DB.list('logs');
+  const deleted=all.filter(l=>l.deleted).sort((a,b)=>(b.deletedAt||'').localeCompare(a.deletedAt||''));
+  if(!deleted.length){el.style.display='none';return;}
+  el.style.display='block';
+  el.innerHTML=`<div style="font-size:11px;color:#6B7A8D;font-weight:700;margin-bottom:6px;">Deleted Logs Audit Trail (${deleted.length} entries)</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Worker</th><th>Item</th><th>Original Date</th><th>Amount</th><th>Deleted At</th><th>Deleted By</th></tr></thead>
+    <tbody>${deleted.slice(0,50).map(l=>`<tr style="opacity:.6;">
+      <td>${l.workerName||'—'}</td>
+      <td><span class="badge b-${(l.item||'').toLowerCase()}">${l.item||'—'}</span></td>
+      <td class="mono" style="font-size:11px;">${l.date||'—'}</td>
+      <td class="mono" style="font-size:11px;">${rwf(l.price||0)}</td>
+      <td class="mono del-stamp">${l.deletedAt?new Date(l.deletedAt).toLocaleString():'—'}</td>
+      <td style="font-size:11px;">${l.deletedBy||'—'}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+function exportLogsXL(){
+  if(!currentLogs.length) return;
+  const from=document.getElementById('fFrom').value, to=document.getElementById('fTo').value;
+  const data=currentLogs.map(l=>({'Worker':l.workerName,'ID':l.empId||'','Position':l.position||'','Dept':l.dept||'','Item':l.item,'Date':l.date,'Time':l.time,'Amount (RWF)':l.price}));
+  const ws=XLSX.utils.json_to_sheet(data);
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Logs');
+  XLSX.writeFile(wb,`RJOA_Logs_${from}_to_${to}.xlsx`); toast('✓ Excel downloaded');
+}
+
+/* ══ INVOICE ══ */
+function initInvoice(){ document.getElementById('invFrom').value=monthStart(); document.getElementById('invTo').value=today(); }
+async function getNextInvoiceNum(){
+  let counter=await DB.get('sys','invCounter');
+  if(!counter) counter={next:1};
+  const num=counter.next;
+  counter.next++;
+  await DB.set('sys','invCounter',counter);
+  const y=new Date().getFullYear();
+  return 'INV-'+y+'-'+String(num).padStart(4,'0');
+}
+async function buildInvoice(){
+  const from=document.getElementById('invFrom').value, to=document.getElementById('invTo').value;
+  const itemType=document.getElementById('invItemType').value;
+  if(!from||!to){alert('Select date range.');return;}
+  const el=document.getElementById('invoiceOut');
+  el.innerHTML='<div class="card"><div class="loading"><span class="spinner"></span>Fetching…</div></div>';
+  const all=await DB.list('logs');
+  let filtered=all.filter(l=>!l.deleted&&l.date>=from&&l.date<=to);
+  if(itemType) filtered=filtered.filter(l=>l.item===itemType);
+  invoiceData={from,to,logs:filtered,itemType};
+  if(!filtered.length){el.innerHTML='<div class="card"><div class="empty">No data for this period'+(itemType?' ('+itemType+' only)':'')+'.</div></div>';return;}
+  const invNum=await getNextInvoiceNum();
+  const invDate=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  const forLabel=itemType?itemType+' Services':'Meal Services';
+  const byW={};
+  filtered.forEach(l=>{
+    if(!byW[l.workerId])byW[l.workerId]={name:l.workerName,empId:l.empId||'',dept:l.dept||'—',position:l.position||'—',qty:0,total:0};
+    byW[l.workerId].qty++;
+    byW[l.workerId].total+=l.price;
+  });
+  const rows=Object.values(byW).sort((a,b)=>a.name.localeCompare(b.name));
+  const grand=filtered.reduce((s,l)=>s+l.price,0);
+  const totalQty=filtered.length;
+  el.innerHTML=`<div class="rinv" id="invCard">
+    <div class="rinv-header">
+      <div class="rinv-org">
+        <h3>Rwanda Judicial Officers Association (RJOA)</h3>
+        <p>Kigali City</p>
+        <p>Nyarugenge-Rwezamenyo</p>
+      </div>
+      <div class="rinv-title">INVOICE</div>
+    </div>
+    <div class="rinv-meta">
+      <div class="rinv-meta-row">
+        <div class="rinv-info">
+          <div><b>P.O Box:</b> 2197 Kigali</div>
+          <div><b>Phone:</b> +250788890707</div>
+          <div><b>TIN:</b> 122896528</div>
+        </div>
+        <div class="rinv-fields">
+          <div><b>DATE:</b> ${invDate}</div>
+          <div><b>INVOICE:</b> ${invNum}</div>
+          <div><b>FOR:</b> ${forLabel} (${from} to ${to})</div>
+        </div>
+      </div>
+    </div>
+    <div class="rinv-billto">
+      <b>BILL TO:</b>
+      <p style="font-size:14px;font-weight:700;margin-top:4px;">SUPREME COURT</p>
+      <p>Kigali City</p>
+      <p>Kacyiru-Gasabo</p>
+      <p>TIN: 101895712</p>
+      <p>KG 543 ST</p>
+    </div>
+    <table>
+      <thead><tr><th style="width:45%;">Description</th><th>Quantity</th><th>Unit Price (Rwf)</th><th>Total Price (Rwf)</th></tr></thead>
+      <tbody>
+        ${rows.map(w=>{
+          const unitPrice=w.qty>0?Math.round(w.total/w.qty):0;
+          return `<tr><td style="font-weight:500;">${w.name} — ${w.position}</td><td>${w.qty}</td><td>${Number(unitPrice).toLocaleString()}</td><td>${Number(w.total).toLocaleString()}</td></tr>`;
+        }).join('')}
+        <tr class="rinv-total-row"><td colspan="3" style="text-align:right;padding-right:2rem;">TOTAL (RWF)</td><td style="text-align:center;font-size:16px;">${Number(grand).toLocaleString()}</td></tr>
+      </tbody>
+    </table>
+    <div class="rinv-footer">
+      <div class="rinv-bank"><b>Account Number:</b> 20191506003<br><b>Bank Name:</b> I&M Bank</div>
+      <div class="rinv-terms">Make All Payments Payable to Rwanda Judicial Officers Association (RJOA)<br>Total Payment Due in 15 Days Following the day of Invoice Reception</div>
+      <div class="rinv-thanks">THANK YOU FOR WORKING WITH US!!!</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:1rem;flex-wrap:wrap;">
+    <button class="btn btn-p" onclick="printInv()"><i class="ti ti-printer"></i> Print</button>
+    <button class="btn btn-g" onclick="downloadInvPDF()"><i class="ti ti-file-type-pdf"></i> Download PDF</button>
+    <button class="btn" style="background:#217346;color:#fff;border-color:#217346;" onclick="exportInvXL()"><i class="ti ti-file-spreadsheet"></i> Excel</button>
+  </div>`;
+}
+function printInv(){
+  const content=document.getElementById('invCard'); if(!content) return;
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>RJOA Invoice</title>
+  <style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Bookman Old Style','Garamond','Georgia',serif;color:#1A2332;padding:1rem;}
+  .rinv{background:#FDF8F0;border:2px solid #C4A96A;padding:0;font-size:12px;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+  .rinv-header{display:flex;justify-content:space-between;align-items:flex-start;padding:2rem 2rem 1.25rem;gap:1rem;flex-wrap:wrap;}
+  .rinv-org{background:#4A4A4A;color:#fff;padding:12px 18px;max-width:320px;}
+  .rinv-org h3{font-size:14px;font-weight:700;margin-bottom:2px;}.rinv-org p{font-size:12px;opacity:.9;margin:0;}
+  .rinv-title{font-size:36px;font-weight:700;color:#1A2332;letter-spacing:1px;}
+  .rinv-meta{padding:0 2rem;margin-bottom:1rem;}
+  .rinv-meta-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;}
+  .rinv-info{font-size:12px;line-height:1.7;}.rinv-info b{color:#1A2332;}
+  .rinv-fields{text-align:right;font-size:12px;font-weight:700;}.rinv-fields div{margin-bottom:4px;}
+  .rinv-billto{padding:0 2rem 1rem;font-size:12px;}.rinv-billto b{display:block;font-size:11px;color:#6B7A8D;text-transform:uppercase;margin-bottom:4px;}
+  .rinv-billto p{margin:2px 0;font-weight:600;}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+  th{text-align:left;padding:10px 16px;font-size:11px;font-weight:700;background:#E8E0D0;border-bottom:2px solid #C4A96A;color:#1A2332;}
+  th:nth-child(2),th:nth-child(3),th:nth-child(4){text-align:center;}
+  td{padding:10px 16px;border-bottom:1px solid #E8E0D0;}
+  td:nth-child(2),td:nth-child(3),td:nth-child(4){text-align:center;}
+  .rinv-total-row{background:#E8E0D0;}.rinv-total-row td{font-weight:700;font-size:14px;padding:12px 16px;}
+  .rinv-footer{padding:1.25rem 2rem 2rem;font-size:12px;}
+  .rinv-bank{margin-bottom:1rem;font-weight:600;}.rinv-terms{text-align:center;font-weight:700;font-size:11px;margin-bottom:1rem;line-height:1.6;}
+  .rinv-thanks{text-align:center;font-size:14px;font-weight:700;color:#B83232;margin-top:.5rem;}
+  @media print{body{padding:0;}}</style></head><body>${content.outerHTML}
+  <script>window.onload=()=>window.print();<\/script></body></html>`);
+  win.document.close(); toast('Print dialog opened');
+}
+function exportInvXL(){
+  if(!invoiceData||!invoiceData.logs.length) return;
+  const {from,to,logs,itemType}=invoiceData;
+  const byW={};
+  logs.forEach(l=>{
+    if(!byW[l.workerId])byW[l.workerId]={Name:l.workerName,'ID':l.empId||'','Position':l.position||'','Dept':l.dept||'',Quantity:0,'Total(RWF)':0};
+    byW[l.workerId].Quantity++;
+    byW[l.workerId]['Total(RWF)']+=l.price;
+  });
+  const rows=Object.values(byW);
+  rows.push({}); rows.push({Name:'GRAND TOTAL','ID':'','Position':'','Dept':'',Quantity:logs.length,'Total(RWF)':logs.reduce((s,l)=>s+l.price,0)});
+  const ws=XLSX.utils.json_to_sheet(rows);
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Invoice');
+  const suffix=itemType?'_'+itemType:'';
+  XLSX.writeFile(wb,`RJOA_Invoice${suffix}_${from}_to_${to}.xlsx`); toast('Excel invoice downloaded');
+}
+function downloadInvPDF(){
+  if(!invoiceData||!invoiceData.logs.length){alert('Generate an invoice first.');return;}
+  const {from,to,logs,itemType}=invoiceData;
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pageW=doc.internal.pageSize.getWidth();
+  const margin=16;
+  let y=18;
+  doc.setFillColor(74,74,74);
+  doc.rect(margin,y-4,85,18,'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(10);
+  doc.setTextColor(255,255,255);
+  doc.text('Rwanda Judicial Officers Association (RJOA)',margin+3,y+2);
+  doc.setFontSize(8);
+  doc.setFont('helvetica','normal');
+  doc.text('Kigali City',margin+3,y+7);
+  doc.text('Nyarugenge-Rwezamenyo',margin+3,y+11);
+  doc.setTextColor(26,35,50);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(28);
+  doc.text('INVOICE',pageW-margin,y+6,{align:'right'});
+  y+=24;
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+  doc.text('P.O Box: 2197 Kigali',margin,y);
+  doc.text('DATE: '+new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}),pageW-margin,y,{align:'right'});
+  y+=5;
+  doc.text('Phone: +250788890707',margin,y);
+  doc.text('FOR: '+(itemType||'Meal')+' Services ('+from+' to '+to+')',pageW-margin,y,{align:'right'});
+  y+=5;
+  doc.text('TIN: 122896528',margin,y);
+  y+=8;
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(8);
+  doc.text('BILL TO:',margin,y);
+  y+=4;
+  doc.setFontSize(10);
+  doc.text('SUPREME COURT',margin,y);
+  y+=4;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(8);
+  doc.text('Kigali City, Kacyiru-Gasabo | TIN: 101895712 | KG 543 ST',margin,y);
+  y+=8;
+  const byW={};
+  logs.forEach(l=>{
+    if(!byW[l.workerId])byW[l.workerId]={name:l.workerName,position:l.position||'',qty:0,total:0};
+    byW[l.workerId].qty++;byW[l.workerId].total+=l.price;
+  });
+  const rows=Object.values(byW).sort((a,b)=>a.name.localeCompare(b.name));
+  const tblBody=rows.map(w=>[w.name+' — '+w.position,String(w.qty),Number(w.qty>0?Math.round(w.total/w.qty):0).toLocaleString(),Number(w.total).toLocaleString()]);
+  const grand=logs.reduce((s,l)=>s+l.price,0);
+  tblBody.push([{content:'TOTAL (RWF)',colSpan:3,styles:{halign:'right',fontStyle:'bold'}},Number(grand).toLocaleString()]);
+  doc.autoTable({
+    head:[['Description','Quantity','Unit Price (Rwf)','Total Price (Rwf)']],
+    body:tblBody,
+    startY:y,
+    margin:{left:margin,right:margin},
+    styles:{font:'helvetica',fontSize:8,cellPadding:3},
+    headStyles:{fillColor:[232,224,208],textColor:[26,35,50],fontStyle:'bold'},
+    theme:'grid'
+  });
+  y=doc.lastAutoTable.finalY+8;
+  doc.setFontSize(8);
+  doc.setFont('helvetica','bold');
+  doc.text('Account Number: 20191506003',margin,y);
+  doc.text('Bank Name: I&M Bank',margin,y+4);
+  y+=12;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(7);
+  doc.text('Make All Payments Payable to Rwanda Judicial Officers Association (RJOA)',pageW/2,y,{align:'center'});
+  doc.text('Total Payment Due in 15 Days Following the day of Invoice Reception',pageW/2,y+4,{align:'center'});
+  y+=10;
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(10);
+  doc.setTextColor(184,50,50);
+  doc.text('THANK YOU FOR WORKING WITH US!!!',pageW/2,y,{align:'center'});
+  const suffix=itemType?'_'+itemType:'';
+  doc.save('RJOA_Invoice'+suffix+'_'+from+'_to_'+to+'.pdf');
+  toast('Invoice PDF downloaded');
+}
+
+/* ══ FINANCE MODULE ══ */
+const DEFAULT_COA = [
+  {code:'1000',name:'Cash on Hand',category:'Assets',parentCode:'',type:'detail'},
+  {code:'1010',name:'Bank - I&M Bank',category:'Assets',parentCode:'',type:'detail'},
+  {code:'1020',name:'Accounts Receivable',category:'Assets',parentCode:'',type:'detail'},
+  {code:'1030',name:'Prepaid Expenses',category:'Assets',parentCode:'',type:'detail'},
+  {code:'1100',name:'Non-Current Assets',category:'Assets',parentCode:'',type:'header'},
+  {code:'1110',name:'Office Equipment',category:'Assets',parentCode:'1100',type:'detail'},
+  {code:'1120',name:'Furniture & Fixtures',category:'Assets',parentCode:'1100',type:'detail'},
+  {code:'2000',name:'Accounts Payable',category:'Liabilities',parentCode:'',type:'detail'},
+  {code:'2010',name:'Accrued Expenses',category:'Liabilities',parentCode:'',type:'detail'},
+  {code:'2020',name:'Taxes Payable',category:'Liabilities',parentCode:'',type:'detail'},
+  {code:'2030',name:'Other Payables',category:'Liabilities',parentCode:'',type:'detail'},
+  {code:'3000',name:'Organization Capital',category:'Equity',parentCode:'',type:'detail'},
+  {code:'3010',name:'Retained Earnings',category:'Equity',parentCode:'',type:'detail'},
+  {code:'4000',name:'Service Revenue',category:'Revenue',parentCode:'',type:'header'},
+  {code:'4010',name:'Tea Revenue',category:'Revenue',parentCode:'4000',type:'detail'},
+  {code:'4020',name:'Milk Revenue',category:'Revenue',parentCode:'4000',type:'detail'},
+  {code:'4030',name:'Lunch Revenue',category:'Revenue',parentCode:'4000',type:'detail'},
+  {code:'4040',name:'Grant Income',category:'Revenue',parentCode:'',type:'detail'},
+  {code:'4050',name:'Other Income',category:'Revenue',parentCode:'',type:'detail'},
+  {code:'5000',name:'Operating Expenses',category:'Expenses',parentCode:'',type:'header'},
+  {code:'5010',name:'Salaries & Wages',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5020',name:'Tea Supplies',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5030',name:'Milk Supplies',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5040',name:'Lunch / Food Supplies',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5050',name:'Office Supplies',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5060',name:'Rent & Utilities',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5070',name:'Transport & Travel',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5080',name:'Communication',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5090',name:'Maintenance & Repairs',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5100',name:'Professional Fees',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5110',name:'Insurance',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5120',name:'Bank Charges',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5130',name:'Depreciation',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5140',name:'Miscellaneous Expenses',category:'Expenses',parentCode:'5000',type:'detail'},
+  {code:'5200',name:'Cost of Goods Sold',category:'Expenses',parentCode:'',type:'header'},
+  {code:'5210',name:'Purchases',category:'Expenses',parentCode:'5200',type:'detail'},
+  {code:'5220',name:'Direct Labor',category:'Expenses',parentCode:'5200',type:'detail'},
+  {code:'5230',name:'Carriage Inwards',category:'Expenses',parentCode:'5200',type:'detail'}
+];
+function switchFinTab(id,btn){
+  document.querySelectorAll('.fin-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.fin-section').forEach(s=>s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('fin-'+id).classList.add('active');
+  if(id==='receipts') initReceipts();
+  if(id==='payments') initPayments();
+  if(id==='journal') initJournal();
+  if(id==='fin-reports') initFinReports();
+}
+async function initFinance(){
+  await loadCOA();
+}
+async function loadCOA(){
+  let data=await DB.get('sys','coa');
+  if(!data||!data.accounts||!data.accounts.length){
+    await initDefaultCOA();
+    return;
+  }
+  coaAccounts=data.accounts.map(a=>({...a,parentCode:a.parentCode||'',type:a.type||'detail'}));
+  renderCOA();
+}
+async function initDefaultCOA(){
+  if(coaAccounts.length>0&&!confirm('Reset chart of accounts to defaults? Custom accounts will be removed.'))return;
+  coaAccounts=[...DEFAULT_COA];
+  await DB.set('sys','coa',{accounts:coaAccounts});
+  renderCOA();
+  toast('Chart of accounts reset to defaults');
+}
+function getAccountDepth(code){
+  const acct=coaAccounts.find(a=>a.code===code);
+  if(!acct||!acct.parentCode) return 0;
+  return 1+getAccountDepth(acct.parentCode);
+}
+function renderCOA(){
+  const el=document.getElementById('coaTable');
+  if(!coaAccounts.length){el.innerHTML='<div class="empty">No accounts. Click "Reset to Defaults" to load default chart of accounts.</div>';return;}
+  const cats=['Assets','Liabilities','Equity','Revenue','Expenses'];
+  const catColors={Assets:'#2E7D32',Liabilities:'#C62828',Equity:'#1565C0',Revenue:'#2E7D32',Expenses:'#E65100'};
+  function renderTree(items,parentCode,depth){
+    let html='';
+    const children=items.filter(a=>(a.parentCode||'')===parentCode).sort((a,b)=>a.code.localeCompare(b.code));
+    children.forEach(a=>{
+      const indent=depth*28;
+      const isHeader=a.type==='header';
+      const hasChildren=items.some(x=>x.parentCode===a.code);
+      const depthClass=depth===0?'coa-row-parent':depth===1?'coa-sub':'coa-subsub';
+      html+=`<tr class="${depthClass}">
+        <td class="mono" style="font-size:12px;color:#1B6CA8;width:80px;padding-left:${14+indent}px;">${a.code}</td>
+        <td style="${isHeader?'font-weight:700;':''}">${'—'.repeat(depth)} ${a.name} ${isHeader?'<span style="font-size:9px;color:#6B7A8D;background:#EFF6FF;padding:1px 5px;border-radius:3px;">header</span>':''}</td>
+        <td style="font-size:11px;color:#6B7A8D;">${a.category}</td>
+        <td style="font-size:10px;color:#B0BAC7;">${a.parentCode?'Sub of '+a.parentCode:'Top-level'}</td>
+        <td style="width:80px;">
+          <div style="display:flex;gap:3px;">
+            <button class="btn btn-sm" onclick="showAddSubAccount('${a.code}')" title="Add sub-account"><i class="ti ti-plus"></i></button>
+            ${!hasChildren?`<button class="btn btn-sm btn-d" onclick="removeAccount('${a.code}')" title="Delete"><i class="ti ti-trash"></i></button>`:''}
+          </div>
+        </td>
+      </tr>`;
+      html+=renderTree(items,a.code,depth+1);
+    });
+    return html;
+  }
+  let html='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Code</th><th>Account Name</th><th>Category</th><th>Hierarchy</th><th>Actions</th></tr></thead>';
+  cats.forEach(cat=>{
+    const items=coaAccounts.filter(a=>a.category===cat);
+    if(!items.length)return;
+    html+=`<tr><td colspan="5" class="coa-cat" style="color:${catColors[cat]}">${cat} (${items.length})</td></tr>`;
+    html+=renderTree(items,'',0);
+  });
+  html+='</table></div>';
+  el.innerHTML=html;
+}
+function showAddAccountForm(){
+  document.getElementById('addAccountForm').style.display='block';
+  document.getElementById('accCode').value='';
+  document.getElementById('accName').value='';
+  document.getElementById('accParent').value='';
+  populateParentSelect();
+}
+function showAddSubAccount(parentCode){
+  showAddAccountForm();
+  const parent=coaAccounts.find(a=>a.code===parentCode);
+  if(parent){
+    document.getElementById('accCat').value=parent.category;
+    setTimeout(()=>{
+      populateParentSelect();
+      document.getElementById('accParent').value=parentCode;
+    },50);
+  }
+}
+function populateParentSelect(){
+  const sel=document.getElementById('accParent');
+  const cat=document.getElementById('accCat').value;
+  sel.innerHTML='<option value="">— None (Top-level) —</option>';
+  coaAccounts.filter(a=>a.category===cat).sort((a,b)=>a.code.localeCompare(b.code)).forEach(a=>{
+    const depth=getAccountDepth(a.code);
+    if(depth<2){
+      const o=document.createElement('option');o.value=a.code;o.textContent='  '.repeat(depth)+a.code+' — '+a.name;sel.appendChild(o);
+    }
+  });
+}
+async function saveAccount(){
+  const code=document.getElementById('accCode').value.trim();
+  const name=document.getElementById('accName').value.trim();
+  const cat=document.getElementById('accCat').value;
+  const parentCode=document.getElementById('accParent').value;
+  const type=document.getElementById('accType').value;
+  if(!code||!name){alert('Code and name are required.');return;}
+  if(coaAccounts.find(a=>a.code===code)){alert('Account code already exists.');return;}
+  if(parentCode){
+    const parent=coaAccounts.find(a=>a.code===parentCode);
+    if(!parent){alert('Parent account not found.');return;}
+    const parentDepth=getAccountDepth(parentCode);
+    if(parentDepth>=2){alert('Maximum nesting is 3 levels (parent > sub > sub-sub).');return;}
+  }
+  coaAccounts.push({code,name,category:cat,parentCode,type});
+  if(parentCode){
+    const parent=coaAccounts.find(a=>a.code===parentCode);
+    if(parent&&parent.type==='detail') parent.type='header';
+  }
+  await DB.set('sys','coa',{accounts:coaAccounts});
+  document.getElementById('addAccountForm').style.display='none';
+  renderCOA(); toast('Account '+code+' added');
+}
+async function removeAccount(code){
+  if(!confirm('Remove account '+code+'?'))return;
+  const hasChildren=coaAccounts.some(a=>a.parentCode===code);
+  if(hasChildren){alert('Cannot delete: account has sub-accounts. Remove sub-accounts first.');return;}
+  coaAccounts=coaAccounts.filter(a=>a.code!==code);
+  await DB.set('sys','coa',{accounts:coaAccounts});
+  renderCOA(); toast('Account removed');
+}
+function populateAccountSelect(selEl,catFilter){
+  selEl.innerHTML='<option value="">— Select Account —</option>';
+  const filtered=catFilter?coaAccounts.filter(a=>a.category===catFilter&&a.type==='detail'):coaAccounts.filter(a=>a.type==='detail');
+  filtered.sort((a,b)=>a.code.localeCompare(b.code)).forEach(a=>{
+    const depth=getAccountDepth(a.code);
+    const o=document.createElement('option');o.value=a.code;o.textContent='  '.repeat(depth)+a.code+' — '+a.name;selEl.appendChild(o);
+  });
+}
+
+/* ── RECEIPTS ── */
+async function initReceipts(){
+  await loadCOA();
+  populateAccountSelect(document.getElementById('rcpAccount'),'Revenue');
+  document.getElementById('rcpDate').value=today();
+  const counter=await DB.get('sys','rcpCounter')||{next:1};
+  document.getElementById('rcpNum').value='RCP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  document.getElementById('rcpFFrom').value=monthStart();
+  document.getElementById('rcpFTo').value=today();
+  await loadReceipts();
+}
+async function saveReceipt(){
+  const date=document.getElementById('rcpDate').value;
+  const from=document.getElementById('rcpFrom').value.trim();
+  const account=document.getElementById('rcpAccount').value;
+  const desc=document.getElementById('rcpDesc').value.trim();
+  const amount=parseFloat(document.getElementById('rcpAmount').value);
+  const method=document.getElementById('rcpMethod').value;
+  if(!date||!from||!account||!desc||!amount){alert('All fields marked * are required.');return;}
+  let counter=await DB.get('sys','rcpCounter')||{next:1};
+  const num='RCP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  counter.next++;
+  await DB.set('sys','rcpCounter',counter);
+  const accInfo=coaAccounts.find(a=>a.code===account);
+  const entry={id:'rcp'+Date.now()+Math.random().toString(36).slice(2,5),num,date,from,account,accountName:accInfo?accInfo.name:'',description:desc,amount,method,createdAt:new Date().toISOString(),createdBy:currentUser.username};
+  await DB.set('receipts',entry.id,entry);
+  document.getElementById('rcpFrom').value='';document.getElementById('rcpDesc').value='';document.getElementById('rcpAmount').value='';
+  document.getElementById('rcpNum').value='RCP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  const st=document.getElementById('rcpSt');st.textContent='Receipt '+num+' saved';st.style.color='#065F46';
+  setTimeout(()=>st.textContent='',3000);
+  await loadReceipts(); toast('Receipt recorded');
+}
+async function loadReceipts(){
+  const from=document.getElementById('rcpFFrom').value, to=document.getElementById('rcpFTo').value;
+  const all=await DB.list('receipts');
+  const filtered=all.filter(r=>{
+    if(from&&r.date<from)return false;if(to&&r.date>to)return false;return true;
+  }).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+  const el=document.getElementById('rcpTable');
+  if(!filtered.length){el.innerHTML='<div class="empty">No receipts found for this period.</div>';return;}
+  const total=filtered.reduce((s,r)=>s+r.amount,0);
+  el.innerHTML=`<div style="font-size:11px;color:#6B7A8D;margin-bottom:8px;font-weight:600;">${filtered.length} receipts · Total: <span style="color:#2E7D32;">${rwf(total)}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Receipt #</th><th>Date</th><th>From</th><th>Account</th><th>Description</th><th>Method</th><th style="text-align:right;">Amount</th><th></th></tr></thead>
+    <tbody>${filtered.map(r=>`<tr>
+      <td class="mono" style="font-size:11px;color:#1B6CA8;">${r.num}</td>
+      <td class="mono" style="font-size:11px;">${r.date}</td>
+      <td style="font-weight:500;">${r.from}</td>
+      <td style="font-size:11px;color:#6B7A8D;">${r.account} — ${r.accountName||''}</td>
+      <td style="font-size:11px;">${r.description}${r.autoGenerated?' <span style="font-size:9px;color:#1565C0;background:#EFF6FF;padding:1px 5px;border-radius:3px;">auto</span>':''}</td>
+      <td style="font-size:11px;">${r.method||'—'}</td>
+      <td style="text-align:right;font-weight:700;color:#2E7D32;" class="mono">${rwf(r.amount)}</td>
+      <td>${!r.autoGenerated?`<button class="btn btn-sm btn-d" onclick="deleteReceipt('${r.id}')"><i class="ti ti-trash"></i></button>`:''}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+async function deleteReceipt(id){
+  if(!confirm('Delete this receipt?'))return;
+  await DB.del('receipts',id); await loadReceipts(); toast('Receipt deleted');
+}
+
+/* ── REVENUE RECOGNITION FROM CHECK-INS ── */
+async function syncCheckInRevenue(logEntry){
+  await loadCOA();
+  const itemToAccount={Tea:'4010',Milk:'4020',Lunch:'4030'};
+  const acctCode=itemToAccount[logEntry.item];
+  if(!acctCode) return;
+  const accInfo=coaAccounts.find(a=>a.code===acctCode);
+  let counter=await DB.get('sys','rcpCounter')||{next:1};
+  const num='RCP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  counter.next++;
+  await DB.set('sys','rcpCounter',counter);
+  const entry={
+    id:'rcpauto'+logEntry.id,
+    num,
+    date:logEntry.date,
+    from:logEntry.workerName,
+    account:acctCode,
+    accountName:accInfo?accInfo.name:logEntry.item+' Revenue',
+    description:logEntry.item+' check-in — '+logEntry.workerName+' ('+logEntry.empId+')',
+    amount:logEntry.price,
+    method:'Internal',
+    createdAt:new Date().toISOString(),
+    createdBy:'system',
+    autoGenerated:true,
+    logId:logEntry.id
+  };
+  await DB.set('receipts',entry.id,entry);
+}
+
+/* ── PAYMENTS MODULE (formerly Expenditure) ── */
+function switchPaySub(sub){
+  document.getElementById('paySubExp').classList.toggle('sel',sub==='exp');
+  document.getElementById('paySubPay').classList.toggle('sel',sub==='pay');
+  document.getElementById('paySubExpDiv').style.display=sub==='exp'?'block':'none';
+  document.getElementById('paySubPayDiv').style.display=sub==='pay'?'block':'none';
+  if(sub==='pay') initPaymentsSub();
+}
+async function initPayments(){
+  await loadCOA();
+  populateAccountSelect(document.getElementById('expAccount'),'Expenses');
+  document.getElementById('expDate').value=today();
+  const counter=await DB.get('sys','expCounter')||{next:1};
+  document.getElementById('expNum').value='EXP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  document.getElementById('expFFrom').value=monthStart();
+  document.getElementById('expFTo').value=today();
+  await loadExpenditures();
+}
+async function saveExpenditure(){
+  const date=document.getElementById('expDate').value;
+  const to=document.getElementById('expTo').value.trim();
+  const account=document.getElementById('expAccount').value;
+  const desc=document.getElementById('expDesc').value.trim();
+  const amount=parseFloat(document.getElementById('expAmount').value);
+  if(!date||!to||!account||!desc||!amount){alert('All fields marked * are required.');return;}
+  let counter=await DB.get('sys','expCounter')||{next:1};
+  const num='EXP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  counter.next++;
+  await DB.set('sys','expCounter',counter);
+  const accInfo=coaAccounts.find(a=>a.code===account);
+  const entry={id:'exp'+Date.now()+Math.random().toString(36).slice(2,5),num,date,to,account,accountName:accInfo?accInfo.name:'',description:desc,amount,status:'pending',createdAt:new Date().toISOString(),createdBy:currentUser.username};
+  await DB.set('expenditures',entry.id,entry);
+  document.getElementById('expTo').value='';document.getElementById('expDesc').value='';document.getElementById('expAmount').value='';
+  document.getElementById('expNum').value='EXP-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  const st=document.getElementById('expSt');st.textContent='Expenditure '+num+' created (pending approval)';st.style.color='#065F46';
+  setTimeout(()=>st.textContent='',3000);
+  await loadExpenditures(); toast('Expenditure created');
+}
+async function loadExpenditures(){
+  const from=document.getElementById('expFFrom').value, to=document.getElementById('expFTo').value;
+  const all=await DB.list('expenditures');
+  const filtered=all.filter(e=>{
+    if(from&&e.date<from)return false;if(to&&e.date>to)return false;return true;
+  }).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+  const el=document.getElementById('expTable');
+  if(!filtered.length){el.innerHTML='<div class="empty">No expenditures found for this period.</div>';return;}
+  const total=filtered.reduce((s,e)=>s+e.amount,0);
+  const statusBadge=s=>s==='approved'?'badge-approved':s==='paid'?'badge-paid':s==='rejected'?'badge-rejected':'badge-pending';
+  el.innerHTML=`<div style="font-size:11px;color:#6B7A8D;margin-bottom:8px;font-weight:600;">${filtered.length} expenditures · Total: <span style="color:#E65100;">${rwf(total)}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Exp #</th><th>Date</th><th>Payee</th><th>Account</th><th>Description</th><th style="text-align:right;">Amount</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>${filtered.map(e=>`<tr>
+      <td class="mono" style="font-size:11px;color:#E65100;">${e.num}</td>
+      <td class="mono" style="font-size:11px;">${e.date}</td>
+      <td style="font-weight:500;">${e.to}</td>
+      <td style="font-size:11px;color:#6B7A8D;">${e.account} — ${e.accountName||''}</td>
+      <td style="font-size:11px;">${e.description}</td>
+      <td style="text-align:right;font-weight:700;color:#E65100;" class="mono">${rwf(e.amount)}</td>
+      <td><span class="badge ${statusBadge(e.status||'pending')}">${(e.status||'pending').toUpperCase()}</span></td>
+      <td style="display:flex;gap:3px;flex-wrap:wrap;">
+        ${(e.status||'pending')==='pending'?`<button class="btn btn-sm btn-g" onclick="approveExpenditure('${e.id}')"><i class="ti ti-check"></i> Approve</button><button class="btn btn-sm btn-d" onclick="rejectExpenditure('${e.id}')"><i class="ti ti-x"></i></button>`:''}
+        ${(e.status||'pending')==='pending'?`<button class="btn btn-sm btn-d" onclick="deleteExpenditure('${e.id}')"><i class="ti ti-trash"></i></button>`:''}
+      </td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+async function approveExpenditure(id){
+  if(!confirm('Approve this expenditure?'))return;
+  const all=await DB.list('expenditures');
+  const exp=all.find(e=>e.id===id);
+  if(!exp)return;
+  exp.status='approved';
+  exp.approvedAt=new Date().toISOString();
+  exp.approvedBy=currentUser.username;
+  await DB.set('expenditures',id,exp);
+  await loadExpenditures(); toast('Expenditure approved');
+}
+async function rejectExpenditure(id){
+  if(!confirm('Reject this expenditure?'))return;
+  const all=await DB.list('expenditures');
+  const exp=all.find(e=>e.id===id);
+  if(!exp)return;
+  exp.status='rejected';
+  exp.rejectedAt=new Date().toISOString();
+  exp.rejectedBy=currentUser.username;
+  await DB.set('expenditures',id,exp);
+  await loadExpenditures(); toast('Expenditure rejected');
+}
+async function deleteExpenditure(id){
+  if(!confirm('Delete this expenditure?'))return;
+  await DB.del('expenditures',id); await loadExpenditures(); toast('Expenditure deleted');
+}
+
+/* ── PAYMENTS SUB ── */
+async function initPaymentsSub(){
+  await loadCOA();
+  const allAssetAccts=coaAccounts.filter(a=>(a.category==='Assets')&&a.type==='detail');
+  const pmtAcctSel=document.getElementById('pmtAccount');
+  pmtAcctSel.innerHTML='<option value="">— Select Payment Account —</option>';
+  allAssetAccts.sort((a,b)=>a.code.localeCompare(b.code)).forEach(a=>{
+    const o=document.createElement('option');o.value=a.code;o.textContent=a.code+' — '+a.name;pmtAcctSel.appendChild(o);
+  });
+  const allExp=await DB.list('expenditures');
+  const approved=allExp.filter(e=>e.status==='approved');
+  const sel=document.getElementById('pmtExpSelect');
+  sel.innerHTML='<option value="">— Select Approved Expenditure —</option>';
+  approved.sort((a,b)=>b.date.localeCompare(a.date)).forEach(e=>{
+    const o=document.createElement('option');o.value=e.id;o.textContent=e.num+' — '+e.to+' — '+rwf(e.amount);sel.appendChild(o);
+  });
+  sel.onchange=()=>{
+    const exp=approved.find(e=>e.id===sel.value);
+    const det=document.getElementById('pmtExpDetail');
+    if(exp){
+      det.style.display='block';
+      det.innerHTML=`<b>${exp.num}</b> · ${exp.date} · Payee: <b>${exp.to}</b> · Account: ${exp.account} — ${exp.accountName} · Amount: <b style="color:#E65100;">${rwf(exp.amount)}</b> · Approved by: ${exp.approvedBy||'—'}`;
+    } else { det.style.display='none'; }
+  };
+  document.getElementById('pmtDate').value=today();
+  const counter=await DB.get('sys','pmtCounter')||{next:1};
+  document.getElementById('pmtNum').value='PMT-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  document.getElementById('pmtFFrom').value=monthStart();
+  document.getElementById('pmtFTo').value=today();
+  await loadPayments();
+}
+async function savePayment(){
+  const expId=document.getElementById('pmtExpSelect').value;
+  const date=document.getElementById('pmtDate').value;
+  const pmtAccount=document.getElementById('pmtAccount').value;
+  const method=document.getElementById('pmtMethod').value;
+  const ref=document.getElementById('pmtRef').value.trim();
+  if(!expId||!date||!pmtAccount){alert('Select expenditure, date, and payment account.');return;}
+  const allExp=await DB.list('expenditures');
+  const exp=allExp.find(e=>e.id===expId);
+  if(!exp||exp.status!=='approved'){alert('Expenditure not found or not approved.');return;}
+  let counter=await DB.get('sys','pmtCounter')||{next:1};
+  const num='PMT-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  counter.next++;
+  await DB.set('sys','pmtCounter',counter);
+  const pmtAccInfo=coaAccounts.find(a=>a.code===pmtAccount);
+  const entry={id:'pmt'+Date.now()+Math.random().toString(36).slice(2,5),num,date,expenditureId:exp.id,expenditureNum:exp.num,payee:exp.to,expenseAccount:exp.account,expenseAccountName:exp.accountName,paymentAccount:pmtAccount,paymentAccountName:pmtAccInfo?pmtAccInfo.name:'',amount:exp.amount,method,reference:ref,description:exp.description,createdAt:new Date().toISOString(),createdBy:currentUser.username};
+  await DB.set('payments',entry.id,entry);
+  exp.status='paid';
+  exp.paidAt=new Date().toISOString();
+  exp.paymentNum=num;
+  await DB.set('expenditures',exp.id,exp);
+  document.getElementById('pmtRef').value='';
+  document.getElementById('pmtExpSelect').value='';
+  document.getElementById('pmtExpDetail').style.display='none';
+  document.getElementById('pmtNum').value='PMT-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  const st=document.getElementById('pmtSt');st.textContent='Payment '+num+' recorded';st.style.color='#065F46';
+  setTimeout(()=>st.textContent='',3000);
+  await initPaymentsSub(); toast('Payment recorded');
+}
+async function loadPayments(){
+  const from=document.getElementById('pmtFFrom').value, to=document.getElementById('pmtFTo').value;
+  const all=await DB.list('payments');
+  const filtered=all.filter(p=>{
+    if(from&&p.date<from)return false;if(to&&p.date>to)return false;return true;
+  }).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+  const el=document.getElementById('pmtTable');
+  if(!filtered.length){el.innerHTML='<div class="empty">No payments found for this period.</div>';return;}
+  const total=filtered.reduce((s,p)=>s+p.amount,0);
+  el.innerHTML=`<div style="font-size:11px;color:#6B7A8D;margin-bottom:8px;font-weight:600;">${filtered.length} payments · Total: <span style="color:#1565C0;">${rwf(total)}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Payment #</th><th>Date</th><th>Exp #</th><th>Payee</th><th>Expense Acct</th><th>Paid From</th><th>Method</th><th style="text-align:right;">Amount</th></tr></thead>
+    <tbody>${filtered.map(p=>`<tr>
+      <td class="mono" style="font-size:11px;color:#1565C0;">${p.num}</td>
+      <td class="mono" style="font-size:11px;">${p.date}</td>
+      <td class="mono" style="font-size:11px;color:#E65100;">${p.expenditureNum}</td>
+      <td style="font-weight:500;">${p.payee}</td>
+      <td style="font-size:11px;color:#6B7A8D;">${p.expenseAccount} — ${p.expenseAccountName||''}</td>
+      <td style="font-size:11px;color:#6B7A8D;">${p.paymentAccount} — ${p.paymentAccountName||''}</td>
+      <td style="font-size:11px;">${p.method||'—'}</td>
+      <td style="text-align:right;font-weight:700;color:#1565C0;" class="mono">${rwf(p.amount)}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ── JOURNAL ENTRIES ── */
+let jeLineCount=0;
+async function initJournal(){
+  await loadCOA();
+  document.getElementById('jeDate').value=today();
+  const counter=await DB.get('sys','jeCounter')||{next:1};
+  document.getElementById('jeNum').value='JE-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  document.getElementById('jeNarration').value='';
+  jeLineCount=0;
+  document.getElementById('jeLines').innerHTML='';
+  addJELine();addJELine();
+  document.getElementById('jeFFrom').value=monthStart();
+  document.getElementById('jeFTo').value=today();
+  await loadJournalEntries();
+}
+function addJELine(){
+  jeLineCount++;
+  const div=document.createElement('div');
+  div.id='jeLine'+jeLineCount;
+  div.style.cssText='display:grid;grid-template-columns:1fr 120px 120px 30px;gap:6px;margin-bottom:6px;align-items:end;';
+  div.innerHTML=`
+    <div class="fg"><label class="lbl" style="font-size:9px;">Account</label><select class="je-acct" onchange="updateJEBalance()"><option value="">— Select —</option></select></div>
+    <div class="fg"><label class="lbl" style="font-size:9px;">Debit (RWF)</label><input type="number" class="je-dr" placeholder="0" onchange="updateJEBalance()" oninput="updateJEBalance()"></div>
+    <div class="fg"><label class="lbl" style="font-size:9px;">Credit (RWF)</label><input type="number" class="je-cr" placeholder="0" onchange="updateJEBalance()" oninput="updateJEBalance()"></div>
+    <button class="btn btn-sm btn-d" onclick="this.parentElement.remove();updateJEBalance()" style="margin-bottom:1px;"><i class="ti ti-x"></i></button>`;
+  document.getElementById('jeLines').appendChild(div);
+  const sel=div.querySelector('.je-acct');
+  coaAccounts.filter(a=>a.type==='detail').sort((a,b)=>a.code.localeCompare(b.code)).forEach(a=>{
+    const o=document.createElement('option');o.value=a.code;o.textContent=a.code+' — '+a.name;sel.appendChild(o);
+  });
+  updateJEBalance();
+}
+function updateJEBalance(){
+  let totalDr=0,totalCr=0;
+  document.querySelectorAll('.je-dr').forEach(el=>{totalDr+=parseFloat(el.value)||0;});
+  document.querySelectorAll('.je-cr').forEach(el=>{totalCr+=parseFloat(el.value)||0;});
+  const diff=totalDr-totalCr;
+  const bal=document.getElementById('jeBalance');
+  bal.innerHTML=`Total Debit: <span style="color:#E65100;">${rwf(totalDr)}</span> · Total Credit: <span style="color:#2E7D32;">${rwf(totalCr)}</span> · Difference: <span style="color:${diff===0?'#2E7D32':'#B83232'};">${rwf(Math.abs(diff))} ${diff===0?'(balanced)':diff>0?'(debit excess)':'(credit excess)'}</span>`;
+}
+async function saveJournalEntry(){
+  const date=document.getElementById('jeDate').value;
+  const narration=document.getElementById('jeNarration').value.trim();
+  if(!date||!narration){alert('Date and narration are required.');return;}
+  const lines=[];
+  let totalDr=0,totalCr=0;
+  document.querySelectorAll('#jeLines > div').forEach(row=>{
+    const acct=row.querySelector('.je-acct').value;
+    const dr=parseFloat(row.querySelector('.je-dr').value)||0;
+    const cr=parseFloat(row.querySelector('.je-cr').value)||0;
+    if(acct&&(dr>0||cr>0)){
+      const accInfo=coaAccounts.find(a=>a.code===acct);
+      lines.push({account:acct,accountName:accInfo?accInfo.name:'',debit:dr,credit:cr});
+      totalDr+=dr;totalCr+=cr;
+    }
+  });
+  if(lines.length<2){alert('At least two lines are required.');return;}
+  if(Math.abs(totalDr-totalCr)>0.01){alert('Journal entry must be balanced. Debit = '+rwf(totalDr)+', Credit = '+rwf(totalCr));return;}
+  let counter=await DB.get('sys','jeCounter')||{next:1};
+  const num='JE-'+new Date().getFullYear()+'-'+String(counter.next).padStart(4,'0');
+  counter.next++;
+  await DB.set('sys','jeCounter',counter);
+  const entry={id:'je'+Date.now()+Math.random().toString(36).slice(2,5),num,date,narration,lines,totalDebit:totalDr,totalCredit:totalCr,createdAt:new Date().toISOString(),createdBy:currentUser.username};
+  await DB.set('journal_entries',entry.id,entry);
+  const st=document.getElementById('jeSt');st.textContent='Journal entry '+num+' posted';st.style.color='#065F46';
+  setTimeout(()=>st.textContent='',3000);
+  await initJournal(); toast('Journal entry posted');
+}
+async function loadJournalEntries(){
+  const from=document.getElementById('jeFFrom').value, to=document.getElementById('jeFTo').value;
+  const all=await DB.list('journal_entries');
+  const filtered=all.filter(j=>{
+    if(from&&j.date<from)return false;if(to&&j.date>to)return false;return true;
+  }).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+  const el=document.getElementById('jeTable');
+  if(!filtered.length){el.innerHTML='<div class="empty">No journal entries found for this period.</div>';return;}
+  el.innerHTML=`<div style="font-size:11px;color:#6B7A8D;margin-bottom:8px;font-weight:600;">${filtered.length} journal entries</div>
+    ${filtered.map(j=>`<div class="card" style="padding:1rem;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <div><span class="mono" style="font-size:12px;color:#4527A0;font-weight:700;">${j.num}</span> · <span style="font-size:11px;">${j.date}</span></div>
+        <div style="font-size:10px;color:#6B7A8D;">By ${j.createdBy} · ${new Date(j.createdAt).toLocaleString()}</div>
+      </div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:6px;">${j.narration}</div>
+      <div class="tbl-wrap"><table class="tbl" style="min-width:300px;">
+        <thead><tr><th>Account</th><th style="text-align:right;">Debit</th><th style="text-align:right;">Credit</th></tr></thead>
+        <tbody>${j.lines.map(l=>`<tr>
+          <td style="font-size:11px;">${l.account} — ${l.accountName}</td>
+          <td style="text-align:right;color:#E65100;" class="mono">${l.debit?rwf(l.debit):'—'}</td>
+          <td style="text-align:right;color:#2E7D32;" class="mono">${l.credit?rwf(l.credit):'—'}</td>
+        </tr>`).join('')}
+        <tr style="background:#F7F9FC;font-weight:700;"><td>Totals</td><td style="text-align:right;" class="mono">${rwf(j.totalDebit)}</td><td style="text-align:right;" class="mono">${rwf(j.totalCredit)}</td></tr>
+        </tbody></table></div>
+      <div style="display:flex;gap:4px;margin-top:6px;"><button class="btn btn-sm btn-d" onclick="deleteJournalEntry('${j.id}')"><i class="ti ti-trash"></i> Delete</button></div>
+    </div>`).join('')}`;
+}
+async function deleteJournalEntry(id){
+  if(!confirm('Delete this journal entry?'))return;
+  await DB.del('journal_entries',id); await loadJournalEntries(); toast('Journal entry deleted');
+}
+
+/* ── FINANCIAL REPORTS ── */
+function initFinReports(){
+  document.getElementById('finRptFrom').value=monthStart();
+  document.getElementById('finRptTo').value=today();
+  const t=new Date();
+  const py=t.getFullYear()-1;
+  const pm=String(t.getMonth()+1).padStart(2,'0');
+  document.getElementById('finRptFrom2').value=py+'-'+pm+'-01';
+  const lastDay=new Date(py,t.getMonth()+1,0).getDate();
+  document.getElementById('finRptTo2').value=py+'-'+pm+'-'+String(lastDay).padStart(2,'0');
+}
+async function gatherFinData(from,to){
+  await loadCOA();
+  const receipts=(await DB.list('receipts')).filter(r=>r.date>=from&&r.date<=to);
+  const payments=(await DB.list('payments')).filter(p=>p.date>=from&&p.date<=to);
+  const expenditures=(await DB.list('expenditures'));
+  const journals=(await DB.list('journal_entries')).filter(j=>j.date>=from&&j.date<=to);
+  const balances={};
+  const initBal=(code)=>{if(!balances[code])balances[code]={debit:0,credit:0};};
+  receipts.forEach(r=>{initBal(r.account);balances[r.account].credit+=r.amount;initBal('1010');balances['1010'].debit+=r.amount;});
+  payments.forEach(p=>{initBal(p.expenseAccount);balances[p.expenseAccount].debit+=p.amount;initBal(p.paymentAccount);balances[p.paymentAccount].credit+=p.amount;});
+  journals.forEach(j=>{j.lines.forEach(l=>{initBal(l.account);balances[l.account].debit+=l.debit||0;balances[l.account].credit+=l.credit||0;});});
+  return {receipts,payments,expenditures,journals,balances};
+}
+function getAcctBalance(balances,code){
+  const b=balances[code]||{debit:0,credit:0};
+  const acct=coaAccounts.find(a=>a.code===code);
+  if(!acct) return b.debit-b.credit;
+  if(acct.category==='Assets'||acct.category==='Expenses') return b.debit-b.credit;
+  return b.credit-b.debit;
+}
+function getAcctWithChildren(code){
+  const children=coaAccounts.filter(a=>a.parentCode===code);
+  let codes=[code];
+  children.forEach(c=>{codes=codes.concat(getAcctWithChildren(c.code));});
+  return codes;
+}
+function getAcctTotalBalance(balances,code){
+  const codes=getAcctWithChildren(code);
+  return codes.reduce((s,c)=>s+getAcctBalance(balances,c),0);
+}
+function rptHeader(title,from,to){
+  return `<div class="rpt-header">
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;font-family:'Bookman Old Style','Garamond','Georgia',serif;">Rwanda Judicial Officers Association (RJOA)</div>
+    <div style="font-size:10px;font-family:'Bookman Old Style','Garamond','Georgia',serif;">Kigali City</div>
+    <div style="font-size:10px;font-family:'Bookman Old Style','Garamond','Georgia',serif;">Nyarugenge-Rwezamenyo</div>
+    <h2 style="font-family:'Bookman Old Style','Garamond','Georgia',serif;">${title}</h2>
+    <p style="font-family:'Bookman Old Style','Garamond','Georgia',serif;">For the period ${from} to ${to}</p>
+  </div>`;
+}
+let lastReportType='';
+async function genReport(type){
+  const from=document.getElementById('finRptFrom').value, to=document.getElementById('finRptTo').value;
+  const from2=document.getElementById('finRptFrom2').value, to2=document.getElementById('finRptTo2').value;
+  if(!from||!to){alert('Select current period date range.');return;}
+  const el=document.getElementById('finReportOut');
+  el.innerHTML='<div class="card"><div class="loading"><span class="spinner"></span>Generating…</div></div>';
+  const data=await gatherFinData(from,to);
+  let data2=null;
+  if(from2&&to2){data2=await gatherFinData(from2,to2);}
+  document.querySelectorAll('.rpt-selector .btn').forEach(b=>b.classList.remove('sel'));
+  lastReportType=type;
+  let html='';
+  if(type==='gl') html=renderGL(from,to,data);
+  else if(type==='cashbook') html=renderCashbook(from,to,data);
+  else if(type==='tb') html=renderTB(from,to,data,from2,to2,data2);
+  else if(type==='sopl') html=renderSOPL(from,to,data,from2,to2,data2);
+  else if(type==='sofp') html=renderSOFP(from,to,data,from2,to2,data2);
+  else if(type==='scf') html=renderSCF(from,to,data,from2,to2,data2);
+  el.innerHTML=`<div class="card" id="finReportPrint">${html}
+    <div style="font-size:10px;color:#B0BAC7;text-align:center;margin-top:1rem;font-family:'Bookman Old Style','Garamond','Georgia',serif;">Generated on ${new Date().toLocaleString()} by ${currentUser?currentUser.username:'—'} · RJOA MIS</div>
+  </div>
+  <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-g btn-sm" onclick="printFinReport()"><i class="ti ti-printer"></i> Print</button>
+    <button class="btn btn-p btn-sm" onclick="downloadFinPDF()"><i class="ti ti-file-type-pdf"></i> Download PDF</button>
+    <button class="btn btn-sm" style="background:#217346;color:#fff;border-color:#217346;" onclick="downloadFinExcel()"><i class="ti ti-file-spreadsheet"></i> Download Excel</button>
+  </div>`;
+}
+function renderGL(from,to,data){
+  const {receipts,payments,journals}=data;
+  let allTxns=[];
+  receipts.forEach(r=>{
+    allTxns.push({date:r.date,ref:r.num,desc:r.description,account:r.account,accountName:r.accountName,debit:0,credit:r.amount});
+    allTxns.push({date:r.date,ref:r.num,desc:r.description,account:'1010',accountName:'Bank - I&M Bank',debit:r.amount,credit:0});
+  });
+  payments.forEach(p=>{
+    allTxns.push({date:p.date,ref:p.num,desc:p.description||p.payee,account:p.expenseAccount,accountName:p.expenseAccountName,debit:p.amount,credit:0});
+    allTxns.push({date:p.date,ref:p.num,desc:p.description||p.payee,account:p.paymentAccount,accountName:p.paymentAccountName,debit:0,credit:p.amount});
+  });
+  journals.forEach(j=>{j.lines.forEach(l=>{
+    allTxns.push({date:j.date,ref:j.num,desc:j.narration,account:l.account,accountName:l.accountName,debit:l.debit||0,credit:l.credit||0});
+  });});
+  const byAcct={};
+  allTxns.forEach(t=>{if(!byAcct[t.account])byAcct[t.account]={name:t.accountName,txns:[]};byAcct[t.account].txns.push(t);});
+  let html=rptHeader('General Ledger',from,to);
+  const sortedAccts=Object.keys(byAcct).sort();
+  sortedAccts.forEach(code=>{
+    const acct=byAcct[code];
+    const parent=coaAccounts.find(a=>a.code===code);
+    const parentInfo=parent&&parent.parentCode?coaAccounts.find(a=>a.code===parent.parentCode):null;
+    let hierarchy=code+' — '+acct.name;
+    if(parentInfo) hierarchy=parentInfo.name+' > '+hierarchy;
+    acct.txns.sort((a,b)=>a.date.localeCompare(b.date));
+    let runBal=0;
+    const coaAcct=coaAccounts.find(a=>a.code===code);
+    const isDebitNormal=coaAcct&&(coaAcct.category==='Assets'||coaAcct.category==='Expenses');
+    html+=`<div style="font-size:12px;font-weight:700;color:#1B6CA8;margin:1rem 0 .25rem;border-bottom:1px solid #BFDBFE;padding-bottom:3px;font-family:'Bookman Old Style','Garamond','Georgia',serif;">${hierarchy}</div>`;
+    html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl"><thead><tr><th>Date</th><th>Ref</th><th>Description</th><th style="text-align:right;">Debit</th><th style="text-align:right;">Credit</th><th style="text-align:right;">Balance</th></tr></thead><tbody>`;
+    acct.txns.forEach(t=>{
+      runBal+=isDebitNormal?(t.debit-t.credit):(t.credit-t.debit);
+      html+=`<tr><td style="font-size:11px;">${t.date}</td><td style="font-size:10px;">${t.ref}</td><td style="font-size:11px;">${t.desc}</td>
+        <td style="text-align:right;">${t.debit?rwf(t.debit):'—'}</td>
+        <td style="text-align:right;">${t.credit?rwf(t.credit):'—'}</td>
+        <td style="text-align:right;font-weight:600;">${rwf(runBal)}</td></tr>`;
+    });
+    const totDr=acct.txns.reduce((s,t)=>s+t.debit,0);
+    const totCr=acct.txns.reduce((s,t)=>s+t.credit,0);
+    html+=`<tr class="rpt-total-row"><td colspan="3">Account Total</td><td style="text-align:right;">${rwf(totDr)}</td><td style="text-align:right;">${rwf(totCr)}</td><td style="text-align:right;">${rwf(runBal)}</td></tr>`;
+    html+=`</tbody></table></div>`;
+  });
+  if(!sortedAccts.length) html+='<div class="empty">No transactions found for this period.</div>';
+  return html;
+}
+function renderCashbook(from,to,data){
+  const {receipts,payments,journals}=data;
+  let entries=[];
+  const cashAccounts=['1000','1010'];
+  receipts.forEach(r=>{entries.push({date:r.date,ref:r.num,desc:r.from+' — '+r.description,debit:r.amount,credit:0,method:r.method});});
+  payments.forEach(p=>{entries.push({date:p.date,ref:p.num,desc:p.payee+' — '+(p.description||''),debit:0,credit:p.amount,method:p.method});});
+  journals.forEach(j=>{j.lines.forEach(l=>{
+    if(cashAccounts.includes(l.account)){
+      entries.push({date:j.date,ref:j.num,desc:j.narration,debit:l.debit||0,credit:l.credit||0,method:'Journal'});
+    }
+  });});
+  entries.sort((a,b)=>a.date.localeCompare(b.date));
+  let html=rptHeader('Cashbook',from,to);
+  let runBal=0;
+  html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl"><thead><tr><th>Date</th><th>Ref</th><th>Description</th><th>Method</th><th style="text-align:right;">Receipts (Dr)</th><th style="text-align:right;">Payments (Cr)</th><th style="text-align:right;">Balance</th></tr></thead><tbody>`;
+  entries.forEach(e=>{
+    runBal+=e.debit-e.credit;
+    html+=`<tr><td style="font-size:11px;">${e.date}</td><td style="font-size:10px;">${e.ref}</td><td style="font-size:11px;">${e.desc}</td><td style="font-size:11px;">${e.method||'—'}</td>
+      <td style="text-align:right;color:#2E7D32;">${e.debit?rwf(e.debit):'—'}</td>
+      <td style="text-align:right;color:#E65100;">${e.credit?rwf(e.credit):'—'}</td>
+      <td style="text-align:right;font-weight:600;">${rwf(runBal)}</td></tr>`;
+  });
+  const totDr=entries.reduce((s,e)=>s+e.debit,0);
+  const totCr=entries.reduce((s,e)=>s+e.credit,0);
+  html+=`<tr class="rpt-total-row"><td colspan="4">Totals</td><td style="text-align:right;">${rwf(totDr)}</td><td style="text-align:right;">${rwf(totCr)}</td><td style="text-align:right;">${rwf(runBal)}</td></tr>`;
+  html+=`</tbody></table></div>`;
+  if(!entries.length) html='<div class="empty">No cash transactions for this period.</div>';
+  return html;
+}
+function renderTB(from,to,data,from2,to2,data2){
+  const {balances}=data;
+  const balances2=data2?data2.balances:null;
+  const yr1=to.slice(0,4), yr2=to2?to2.slice(0,4):'';
+  const hasCmp=!!data2;
+  let html=rptHeader('Trial Balance',from,to);
+  html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl"><thead><tr><th>Account Code</th><th>Account Name</th><th>Category</th><th style="text-align:right;">Debit ${yr1} (RWF)</th><th style="text-align:right;">Credit ${yr1} (RWF)</th>`;
+  if(hasCmp) html+=`<th style="text-align:right;">Debit ${yr2} (RWF)</th><th style="text-align:right;">Credit ${yr2} (RWF)</th>`;
+  html+=`</tr></thead><tbody>`;
+  let totalDr=0,totalCr=0,totalDr2=0,totalCr2=0;
+  const cats=['Assets','Liabilities','Equity','Revenue','Expenses'];
+  cats.forEach(cat=>{
+    const accts=coaAccounts.filter(a=>a.category===cat&&a.type==='detail'&&(balances[a.code]||(balances2&&balances2[a.code]))).sort((a,b)=>a.code.localeCompare(b.code));
+    accts.forEach(a=>{
+      const b=balances[a.code]||{debit:0,credit:0};
+      const net=b.debit-b.credit;
+      const dr=net>0?net:0, cr=net<0?-net:0;
+      totalDr+=dr;totalCr+=cr;
+      let dr2=0,cr2=0;
+      if(hasCmp){
+        const b2=(balances2&&balances2[a.code])||{debit:0,credit:0};
+        const net2=b2.debit-b2.credit;
+        dr2=net2>0?net2:0; cr2=net2<0?-net2:0;
+        totalDr2+=dr2;totalCr2+=cr2;
+      }
+      html+=`<tr><td style="font-size:11px;color:#1B6CA8;">${a.code}</td><td>${a.name}</td><td style="font-size:11px;color:#6B7A8D;">${a.category}</td>
+        <td style="text-align:right;">${dr?rwf(dr):'—'}</td>
+        <td style="text-align:right;">${cr?rwf(cr):'—'}</td>`;
+      if(hasCmp) html+=`<td style="text-align:right;">${dr2?rwf(dr2):'—'}</td><td style="text-align:right;">${cr2?rwf(cr2):'—'}</td>`;
+      html+=`</tr>`;
+    });
+  });
+  html+=`<tr class="rpt-total-row"><td colspan="3">Totals</td><td style="text-align:right;">${rwf(totalDr)}</td><td style="text-align:right;">${rwf(totalCr)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;">${rwf(totalDr2)}</td><td style="text-align:right;">${rwf(totalCr2)}</td>`;
+  html+=`</tr>`;
+  const diff=Math.abs(totalDr-totalCr);
+  html+=`<tr><td colspan="3" style="font-size:11px;color:${diff<0.01?'#2E7D32':'#B83232'};font-weight:700;">Difference: ${diff<0.01?'Balanced':'UNBALANCED'}</td><td colspan="${hasCmp?4:2}" style="text-align:right;font-weight:700;">${rwf(diff)}</td></tr>`;
+  html+=`</tbody></table></div>`;
+  return html;
+}
+function renderSOPL(from,to,data,from2,to2,data2){
+  const {balances}=data;
+  const balances2=data2?data2.balances:null;
+  const hasCmp=!!data2;
+  const yr1=to.slice(0,4), yr2=to2?to2.slice(0,4):'';
+  const colHdr1=yr1, colHdr2=yr2;
+  const gb=(b,code)=>getAcctBalance(b,code);
+  const gtb=(b,code)=>{const codes=getAcctWithChildren(code);return codes.reduce((s,c)=>s+gb(b,c),0);};
+  const v1=(code)=>gb(balances,code);
+  const v2=(code)=>hasCmp?gb(balances2,code):0;
+  const tv1=(code)=>gtb(balances,code);
+  const tv2=(code)=>hasCmp?gtb(balances2,code):0;
+  const fmtRow=(label,a1,a2,indent,bold,bg)=>{
+    const style=`${indent?'padding-left:'+(indent*20)+'px;':''}${bold?'font-weight:700;':''}`;
+    const bgS=bg?`background:${bg};`:'';
+    let h=`<tr style="${bgS}"><td style="${style}">${label}</td><td style="text-align:right;">${rwf(a1)}</td>`;
+    if(hasCmp) h+=`<td style="text-align:right;">${rwf(a2)}</td>`;
+    return h+`</tr>`;
+  };
+
+  let html=rptHeader('Statement of Financial Performance',from,to);
+  html+=`<div style="background:#C4A96A;color:#fff;padding:10px 16px;font-weight:700;font-size:14px;border-radius:6px 6px 0 0;font-family:'Bookman Old Style','Garamond','Georgia',serif;">STATEMENT OF FINANCIAL PERFORMANCE</div>`;
+  html+=`<div style="border:1px solid #E0E6EE;border-top:none;padding:1rem;border-radius:0 0 6px 6px;">`;
+  html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl">`;
+  html+=`<thead><tr><th></th><th style="text-align:right;">${colHdr1}</th>`;
+  if(hasCmp) html+=`<th style="text-align:right;">${colHdr2}</th>`;
+  html+=`</tr></thead><tbody>`;
+
+  html+=`<tr class="rpt-section-hdr"><td colspan="${hasCmp?3:2}" style="font-weight:700;color:#2E7D32;font-size:13px;border-bottom:2px solid #2E7D32;padding:6px 10px;">REVENUE</td></tr>`;
+  let totalRev1=0,totalRev2=0;
+  const revHeaders=coaAccounts.filter(a=>a.category==='Revenue'&&a.type==='header');
+  const revDetails=coaAccounts.filter(a=>a.category==='Revenue'&&a.type==='detail');
+  revHeaders.forEach(hdr=>{
+    const children=revDetails.filter(a=>a.parentCode===hdr.code).sort((a,b)=>a.code.localeCompare(b.code));
+    if(children.length){
+      html+=`<tr><td style="font-weight:700;padding-left:4px;">${hdr.name}</td><td></td>${hasCmp?'<td></td>':''}
+      </tr>`;
+      children.forEach(a=>{
+        const b1=v1(a.code),b2=v2(a.code);
+        totalRev1+=b1;totalRev2+=b2;
+        html+=fmtRow(a.name,b1,b2,2,false,'');
+      });
+      const ht1=tv1(hdr.code),ht2=tv2(hdr.code);
+      html+=fmtRow('Total '+hdr.name,ht1,ht2,1,true,'#F7F9FC');
+    }
+  });
+  const orphanRev=revDetails.filter(a=>!a.parentCode||!revHeaders.find(h=>h.code===a.parentCode));
+  orphanRev.sort((a,b)=>a.code.localeCompare(b.code)).forEach(a=>{
+    const b1=v1(a.code),b2=v2(a.code);
+    totalRev1+=b1;totalRev2+=b2;
+    html+=fmtRow(a.name,b1,b2,1,false,'');
+  });
+  html+=fmtRow('Total Revenue',totalRev1,totalRev2,0,true,'#F7F9FC');
+
+  const cogsParent=coaAccounts.find(a=>a.code==='5200');
+  let totalCOGS1=0,totalCOGS2=0;
+  if(cogsParent){
+    html+=`<tr class="rpt-section-hdr"><td colspan="${hasCmp?3:2}" style="font-weight:700;color:#92400E;font-size:13px;border-bottom:2px solid #92400E;padding:6px 10px;margin-top:.5rem;">COST OF GOODS SOLD</td></tr>`;
+    const cogsAccts=coaAccounts.filter(a=>a.parentCode==='5200'&&a.type==='detail').sort((a,b)=>a.code.localeCompare(b.code));
+    cogsAccts.forEach(a=>{
+      const b1=v1(a.code),b2=v2(a.code);
+      totalCOGS1+=b1;totalCOGS2+=b2;
+      html+=fmtRow(a.name,b1,b2,1,false,'');
+    });
+    html+=fmtRow('Cost of Goods Sold',totalCOGS1,totalCOGS2,0,true,'#F7F9FC');
+  }
+  const gp1=totalRev1-totalCOGS1,gp2=totalRev2-totalCOGS2;
+  html+=`<tr style="background:#EFF6FF;"><td style="font-weight:700;">Gross Profit (Loss)</td><td style="text-align:right;font-weight:700;color:${gp1>=0?'#2E7D32':'#B83232'};">${rwf(gp1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;font-weight:700;color:${gp2>=0?'#2E7D32':'#B83232'};">${rwf(gp2)}</td>`;
+  html+=`</tr>`;
+
+  html+=`<tr class="rpt-section-hdr"><td colspan="${hasCmp?3:2}" style="font-weight:700;color:#E65100;font-size:13px;border-bottom:2px solid #E65100;padding:6px 10px;">EXPENSES</td></tr>`;
+  let totalExp1=0,totalExp2=0;
+  const expHeaders=coaAccounts.filter(a=>a.category==='Expenses'&&a.type==='header'&&a.code!=='5200');
+  expHeaders.forEach(hdr=>{
+    const children=coaAccounts.filter(a=>a.parentCode===hdr.code&&a.type==='detail').sort((a,b)=>a.code.localeCompare(b.code));
+    if(children.length){
+      html+=`<tr><td style="font-weight:700;padding-left:4px;">${hdr.name}</td><td></td>${hasCmp?'<td></td>':''}
+      </tr>`;
+      children.forEach(a=>{
+        const b1=v1(a.code),b2=v2(a.code);
+        totalExp1+=b1;totalExp2+=b2;
+        html+=fmtRow(a.name,b1,b2,2,false,'');
+      });
+    }
+  });
+  const orphanExp=coaAccounts.filter(a=>a.category==='Expenses'&&a.type==='detail'&&a.parentCode!=='5200'&&(!a.parentCode||!expHeaders.find(h=>h.code===a.parentCode)));
+  orphanExp.sort((a,b)=>a.code.localeCompare(b.code)).forEach(a=>{
+    const b1=v1(a.code),b2=v2(a.code);
+    totalExp1+=b1;totalExp2+=b2;
+    html+=fmtRow(a.name,b1,b2,1,false,'');
+  });
+  html+=fmtRow('Total Expenses',totalExp1,totalExp2,0,true,'#F7F9FC');
+
+  const surplus1=gp1-totalExp1,surplus2=gp2-totalExp2;
+  html+=`</tbody></table></div>`;
+  html+=`<div style="margin-top:1rem;padding:1rem;background:${surplus1>=0?'#D1FAE5':'#FEE2E2'};border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div style="font-size:14px;font-weight:700;font-family:'Bookman Old Style','Garamond','Georgia',serif;">SURPLUS/DEFICIT FOR THE PERIOD</div>
+    <div style="display:flex;gap:24px;">
+      <div style="text-align:center;"><div style="font-size:10px;color:#6B7A8D;">${colHdr1}</div><div style="font-size:20px;font-weight:700;color:${surplus1>=0?'#065F46':'#991B1B'};">${rwf(surplus1)}</div></div>
+      ${hasCmp?`<div style="text-align:center;"><div style="font-size:10px;color:#6B7A8D;">${colHdr2}</div><div style="font-size:20px;font-weight:700;color:${surplus2>=0?'#065F46':'#991B1B'};">${rwf(surplus2)}</div></div>`:''}
+    </div>
+  </div>`;
+  html+=`</div>`;
+  return html;
+}
+function renderSOFP(from,to,data,from2,to2,data2){
+  const {balances}=data;
+  const balances2=data2?data2.balances:null;
+  const hasCmp=!!data2;
+  const yr1=to.slice(0,4), yr2=to2?to2.slice(0,4):'';
+  const colHdr1='Year '+yr1, colHdr2='Year '+yr2;
+  const gb=(b,code)=>getAcctBalance(b,code);
+  const v1=(code)=>gb(balances,code);
+  const v2=(code)=>hasCmp?gb(balances2,code):0;
+  const fmtRow=(label,a1,a2,indent,bold,bg)=>{
+    const style=`${indent?'padding-left:'+(indent*20)+'px;':''}${bold?'font-weight:700;':''}`;
+    const bgS=bg?`background:${bg};`:'';
+    let h=`<tr style="${bgS}"><td style="${style}">${label}</td><td style="text-align:right;">${rwf(a1)}</td>`;
+    if(hasCmp) h+=`<td style="text-align:right;">${rwf(a2)}</td>`;
+    return h+`</tr>`;
+  };
+  const secHdr=(label,colSpan)=>`<tr><td colspan="${colSpan}" style="font-weight:700;font-size:13px;border-bottom:2px solid #1A2332;padding:6px 10px;">${label}</td></tr>`;
+  const subHdr=(label,colSpan)=>{
+    let h=`<tr><td style="font-weight:700;font-size:12px;padding:6px 10px;">${label}</td>`;
+    h+=`<td style="text-align:right;font-weight:700;font-size:11px;">${colHdr1}</td>`;
+    if(hasCmp) h+=`<td style="text-align:right;font-weight:700;font-size:11px;">${colHdr2}</td>`;
+    return h+`</tr>`;
+  };
+  const cols=hasCmp?3:2;
+
+  let html=rptHeader('Statement of Financial Position',from,to);
+  html+=`<div style="background:#C4A96A;color:#fff;padding:10px 16px;font-weight:700;font-size:14px;border-radius:6px 6px 0 0;font-family:'Bookman Old Style','Garamond','Georgia',serif;">STATEMENT OF FINANCIAL POSITION</div>`;
+  html+=`<div style="border:1px solid #E0E6EE;border-top:none;padding:1rem;border-radius:0 0 6px 6px;">`;
+  html+=`<div style="text-align:center;font-size:11px;color:#6B7A8D;margin-bottom:.5rem;font-family:'Bookman Old Style','Garamond','Georgia',serif;">As At ${to}${hasCmp?' / As At '+to2:''}</div>`;
+  html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl"><tbody>`;
+
+  html+=secHdr('Assets',cols);
+  const nonCurrentParent=coaAccounts.find(a=>a.code==='1100');
+  const nonCurrentCodes=nonCurrentParent?getAcctWithChildren('1100'):[];
+  const nonCurrentAssets=coaAccounts.filter(a=>a.category==='Assets'&&a.type==='detail'&&nonCurrentCodes.includes(a.code));
+  const currentAssets=coaAccounts.filter(a=>a.category==='Assets'&&a.type==='detail'&&!nonCurrentCodes.includes(a.code));
+
+  let totalNCA1=0,totalNCA2=0;
+  if(nonCurrentAssets.length){
+    html+=subHdr('Non-Current Assets:',cols);
+    nonCurrentAssets.forEach(a=>{
+      const b1=v1(a.code),b2=v2(a.code);
+      totalNCA1+=b1;totalNCA2+=b2;
+      html+=fmtRow(a.name,b1,b2,1,false,'');
+    });
+    html+=fmtRow('Total Non-Current Assets',totalNCA1,totalNCA2,0,true,'#F7F9FC');
+  }
+
+  let totalCA1=0,totalCA2=0;
+  html+=subHdr('Current Assets',cols);
+  currentAssets.forEach(a=>{
+    const b1=v1(a.code),b2=v2(a.code);
+    totalCA1+=b1;totalCA2+=b2;
+    html+=fmtRow(a.name,b1,b2,1,false,'');
+  });
+  html+=fmtRow('Total Current Assets',totalCA1,totalCA2,0,true,'#F7F9FC');
+
+  const totalAssets1=totalNCA1+totalCA1,totalAssets2=totalNCA2+totalCA2;
+  html+=`<tr style="background:#0B2340;"><td style="font-weight:700;color:#fff;">Total Assets</td><td style="text-align:right;font-weight:700;color:#fff;">${rwf(totalAssets1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;font-weight:700;color:#fff;">${rwf(totalAssets2)}</td>`;
+  html+=`</tr>`;
+
+  html+=secHdr("Owner's Equity and Liabilities",cols);
+
+  let totalEq1=0,totalEq2=0;
+  html+=subHdr("Owner's Equity:",cols);
+  const eqAccts=coaAccounts.filter(a=>a.category==='Equity'&&a.type==='detail');
+  eqAccts.forEach(a=>{
+    const b1=v1(a.code),b2=v2(a.code);
+    totalEq1+=b1;totalEq2+=b2;
+    html+=fmtRow(a.name,b1,b2,1,false,'');
+  });
+  const revAccts=coaAccounts.filter(a=>a.category==='Revenue'&&a.type==='detail');
+  const expAccts=coaAccounts.filter(a=>a.category==='Expenses'&&a.type==='detail');
+  const netIncome1=revAccts.reduce((s,a)=>s+v1(a.code),0)-expAccts.reduce((s,a)=>s+v1(a.code),0);
+  const netIncome2=hasCmp?(revAccts.reduce((s,a)=>s+v2(a.code),0)-expAccts.reduce((s,a)=>s+v2(a.code),0)):0;
+  totalEq1+=netIncome1;totalEq2+=netIncome2;
+  html+=`<tr><td style="padding-left:20px;font-style:italic;">Net Income (current period)</td><td style="text-align:right;color:${netIncome1>=0?'#2E7D32':'#B83232'};">${rwf(netIncome1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;color:${netIncome2>=0?'#2E7D32':'#B83232'};">${rwf(netIncome2)}</td>`;
+  html+=`</tr>`;
+  html+=fmtRow("Total Owner's Equity",totalEq1,totalEq2,0,true,'#F7F9FC');
+
+  const longTermLiab=coaAccounts.filter(a=>a.category==='Liabilities'&&a.type==='detail'&&a.code>='2030');
+  const currentLiab=coaAccounts.filter(a=>a.category==='Liabilities'&&a.type==='detail'&&a.code<'2030');
+  let totalLTL1=0,totalLTL2=0,totalCL1=0,totalCL2=0;
+
+  if(longTermLiab.length){
+    html+=subHdr('Long-Term Liabilities:',cols);
+    longTermLiab.forEach(a=>{
+      const b1=v1(a.code),b2=v2(a.code);
+      totalLTL1+=b1;totalLTL2+=b2;
+      html+=fmtRow(a.name,b1,b2,1,false,'');
+    });
+    html+=fmtRow('Total Long-Term Liabilities',totalLTL1,totalLTL2,0,true,'#F7F9FC');
+  }
+
+  html+=subHdr('Current Liabilities',cols);
+  currentLiab.forEach(a=>{
+    const b1=v1(a.code),b2=v2(a.code);
+    totalCL1+=b1;totalCL2+=b2;
+    html+=fmtRow(a.name,b1,b2,1,false,'');
+  });
+  html+=fmtRow('Total Current Liabilities',totalCL1,totalCL2,0,true,'#F7F9FC');
+
+  const totalEqLiab1=totalEq1+totalLTL1+totalCL1,totalEqLiab2=totalEq2+totalLTL2+totalCL2;
+  html+=`<tr style="background:#0B2340;"><td style="font-weight:700;color:#fff;">Total Equity and Liabilities</td><td style="text-align:right;font-weight:700;color:#fff;">${rwf(totalEqLiab1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;font-weight:700;color:#fff;">${rwf(totalEqLiab2)}</td>`;
+  html+=`</tr>`;
+
+  const bc1=totalAssets1-totalEqLiab1,bc2=totalAssets2-totalEqLiab2;
+  html+=`<tr style="background:${Math.abs(bc1)<0.01?'#D1FAE5':'#FEE2E2'};"><td style="font-weight:700;">Balance</td>
+    <td style="text-align:right;font-weight:700;color:${Math.abs(bc1)<0.01?'#065F46':'#991B1B'};">${rwf(bc1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;font-weight:700;color:${Math.abs(bc2)<0.01?'#065F46':'#991B1B'};">${rwf(bc2)}</td>`;
+  html+=`</tr>`;
+
+  html+=`</tbody></table></div></div>`;
+  return html;
+}
+function renderSCF(from,to,data,from2,to2,data2){
+  const {balances,receipts,payments}=data;
+  const balances2=data2?data2.balances:null;
+  const hasCmp=!!data2;
+  const yr1=to.slice(0,4), yr2=to2?to2.slice(0,4):'';
+  const gb=(b,code)=>getAcctBalance(b,code);
+  const v1=(code)=>gb(balances,code);
+  const v2=(code)=>hasCmp?gb(balances2,code):0;
+  const cols=hasCmp?3:2;
+  const fmtRow=(label,a1,a2,indent,bold,bg)=>{
+    const style=`${indent?'padding-left:'+(indent*20)+'px;':''}${bold?'font-weight:700;':''}`;
+    const bgS=bg?`background:${bg};`:'';
+    let h=`<tr style="${bgS}"><td style="${style}">${label}</td><td style="text-align:right;">${rwf(a1)}</td>`;
+    if(hasCmp) h+=`<td style="text-align:right;">${rwf(a2)}</td>`;
+    return h+`</tr>`;
+  };
+
+  let html=rptHeader('Statement of Cash Flows',from,to);
+  html+=`<div style="background:#00838F;color:#fff;padding:10px 16px;font-weight:700;font-size:14px;border-radius:6px 6px 0 0;font-family:'Bookman Old Style','Garamond','Georgia',serif;">STATEMENT OF CASH FLOW</div>`;
+  html+=`<div style="border:1px solid #E0E6EE;border-top:none;padding:1rem;border-radius:0 0 6px 6px;">`;
+  html+=`<div style="text-align:center;font-size:11px;color:#6B7A8D;margin-bottom:.5rem;font-family:'Bookman Old Style','Garamond','Georgia',serif;">For the Year Ended ${to}</div>`;
+  html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl"><thead><tr><th>Cash flows from operating activities</th><th style="text-align:right;">${yr1}</th>`;
+  if(hasCmp) html+=`<th style="text-align:right;">${yr2}</th>`;
+  html+=`</tr></thead><tbody>`;
+
+  const revAccts=coaAccounts.filter(a=>a.category==='Revenue'&&a.type==='detail');
+  const expAccts=coaAccounts.filter(a=>a.category==='Expenses'&&a.type==='detail');
+  const opProfit1=revAccts.reduce((s,a)=>s+v1(a.code),0)-expAccts.reduce((s,a)=>s+v1(a.code),0);
+  const opProfit2=hasCmp?(revAccts.reduce((s,a)=>s+v2(a.code),0)-expAccts.reduce((s,a)=>s+v2(a.code),0)):0;
+  html+=fmtRow('Operating Profit/Loss for the Year',opProfit1,opProfit2,0,false,'');
+
+  html+=`<tr><td colspan="${cols}" style="font-weight:700;font-size:11px;color:#6B7A8D;padding-top:8px;">Adjustments for:</td></tr>`;
+  const depr1=v1('5130'),depr2=v2('5130');
+  html+=fmtRow('Depreciation of Property, Plant and Equipment',depr1,depr2,1,false,'');
+  const amort1=0,amort2=0;
+  html+=fmtRow('Amortisation of Intangible Assets',amort1,amort2,1,false,'');
+  html+=fmtRow('Loss/Gain on Disposal of Property, Plant and Equipment',0,0,1,false,'');
+  html+=fmtRow('Income taxes',0,0,1,false,'');
+
+  const cashBeforeWC1=opProfit1+depr1,cashBeforeWC2=opProfit2+depr2;
+  html+=fmtRow('Cash flow before change in net working capital',cashBeforeWC1,cashBeforeWC2,0,true,'#F7F9FC');
+
+  html+=`<tr><td colspan="${cols}" style="font-weight:700;font-size:11px;color:#6B7A8D;padding-top:8px;">Change in net working capital</td></tr>`;
+  const arChange1=-v1('1020'),arChange2=-v2('1020');
+  html+=fmtRow('Increase (-) / Decrease (+) of Accounts Receivables',arChange1,arChange2,1,false,'');
+  html+=fmtRow('Increase (-) / Decrease (+) in Inventory',0,0,1,false,'');
+  const apChange1=v1('2000'),apChange2=v2('2000');
+  html+=fmtRow('Increase (+) / Decrease (-) of Accounts Payables',apChange1,apChange2,1,false,'');
+
+  const cashFromOpsBeforeTax1=cashBeforeWC1+arChange1+apChange1,cashFromOpsBeforeTax2=cashBeforeWC2+arChange2+apChange2;
+  html+=fmtRow('Cash flow from operations before financial expenses and taxes',cashFromOpsBeforeTax1,cashFromOpsBeforeTax2,0,true,'#F7F9FC');
+  html+=fmtRow('Income taxes paid',0,0,1,false,'');
+  const cashFromOps1=cashFromOpsBeforeTax1,cashFromOps2=cashFromOpsBeforeTax2;
+  html+=fmtRow('Net cash from operating activities (A)',cashFromOps1,cashFromOps2,0,true,'#E8F5E9');
+
+  html+=`<tr class="rpt-section-hdr"><td colspan="${cols}" style="font-weight:700;color:#1565C0;font-size:13px;border-bottom:2px solid #1565C0;padding:6px 10px;">Cash Flows From Investing Activities</td></tr>`;
+  html+=fmtRow('Proceeds From Sales of Long-term Assets',0,0,1,false,'');
+  const equipBal1=v1('1110')+v1('1120'),equipBal2=v2('1110')+v2('1120');
+  html+=fmtRow('Purchases of Property, Plant and Equipment',-equipBal1,-equipBal2,1,false,'');
+  html+=fmtRow('Purchases of Intangible Assets',0,0,1,false,'');
+  html+=fmtRow('Interest Received',0,0,1,false,'');
+  const netInvesting1=-equipBal1,netInvesting2=-equipBal2;
+  html+=fmtRow('Net Cash From Investing Activities (B)',netInvesting1,netInvesting2,0,true,'#E3F2FD');
+
+  html+=`<tr class="rpt-section-hdr"><td colspan="${cols}" style="font-weight:700;color:#6A1B9A;font-size:13px;border-bottom:2px solid #6A1B9A;padding:6px 10px;">Cash Flows From Financing Activities</td></tr>`;
+  const capital1=v1('3000'),capital2=v2('3000');
+  html+=fmtRow('Issue of Share Capital',capital1,capital2,1,false,'');
+  html+=fmtRow('Capital Repayments (including share buy-backs, borrowings)',0,0,1,false,'');
+  html+=fmtRow('Proceeds From Borrowings (e.g. Loans)',0,0,1,false,'');
+  html+=fmtRow('Interest Paid',0,0,1,false,'');
+  html+=fmtRow('Dividends Paid',0,0,1,false,'');
+  const netFinancing1=capital1,netFinancing2=capital2;
+  html+=fmtRow('Net Cash From Financing Activities (C)',netFinancing1,netFinancing2,0,true,'#F3E5F5');
+
+  html+=`</tbody></table></div>`;
+
+  html+=`<div style="margin-top:1rem;border-top:2px solid #0B2340;padding-top:.75rem;">`;
+  html+=`<div class="tbl-wrap"><table class="tbl rpt-tbl"><tbody>`;
+  const netChange1=cashFromOps1+netInvesting1+netFinancing1,netChange2=cashFromOps2+netInvesting2+netFinancing2;
+  html+=fmtRow('Change in cash (A + B + C) increase (+) / decrease (-)',netChange1,netChange2,0,true,'');
+  const cashEnd1=v1('1000')+v1('1010'),cashEnd2=v2('1000')+v2('1010');
+  const cashBegin1=cashEnd1-netChange1,cashBegin2=cashEnd2-netChange2;
+  html+=fmtRow('Cash and cash equivalents at the beginning of year',cashBegin1,cashBegin2,0,false,'');
+  html+=fmtRow('Cash and cash equivalents at the end of year',cashEnd1,cashEnd2,0,false,'');
+  html+=`<tr class="rpt-grand-row"><td style="font-weight:700;color:#fff;">TOTAL</td><td style="text-align:right;font-weight:700;color:#fff;">${rwf(cashEnd1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;font-weight:700;color:#fff;">${rwf(cashEnd2)}</td>`;
+  html+=`</tr>`;
+  const check1=cashBegin1+netChange1-cashEnd1,check2=cashBegin2+netChange2-cashEnd2;
+  html+=`<tr style="background:${Math.abs(check1)<0.01?'#D1FAE5':'#FEE2E2'};"><td style="font-weight:700;">Check</td><td style="text-align:right;font-weight:700;">${rwf(check1)}</td>`;
+  if(hasCmp) html+=`<td style="text-align:right;font-weight:700;">${rwf(check2)}</td>`;
+  html+=`</tr>`;
+  html+=`</tbody></table></div></div>`;
+  html+=`</div>`;
+  return html;
+}
+function printFinReport(){
+  const content=document.getElementById('finReportPrint'); if(!content){alert('Generate a report first.');return;}
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>RJOA Financial Report</title>
+  <style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Bookman Old Style','Garamond','Georgia',serif;color:#1A2332;padding:1.5rem;font-size:11px;}
+  table{width:100%;border-collapse:collapse;margin:.5rem 0;}th{text-align:left;padding:5px 8px;font-size:10px;font-weight:700;color:#6B7A8D;border-bottom:1px solid #E0E6EE;text-transform:uppercase;background:#F7F9FC;}
+  td{padding:6px 8px;border-bottom:1px solid #F0F3F8;font-family:'Bookman Old Style','Garamond','Georgia',serif;font-size:11px;}
+  .rpt-header{text-align:center;margin-bottom:1.2rem;font-family:'Bookman Old Style','Garamond','Georgia',serif;}
+  .rpt-header h2{font-size:14px;font-weight:700;margin-bottom:2px;}
+  .rpt-total-row{background:#F7F9FC;font-weight:700;}.rpt-grand-row{background:#0B2340;color:#fff;font-weight:700;}.rpt-grand-row td{color:#fff !important;}
+  .rpt-section-title{font-size:12px;font-weight:700;padding:5px 8px;margin:1rem 0 .5rem;border-bottom:2px solid;}
+  @media print{body{padding:.5rem;font-size:10px;}td{padding:4px 6px;font-size:10px;}}</style></head><body>${content.innerHTML}
+  <script>window.onload=()=>window.print();<\/script></body></html>`);
+  win.document.close(); toast('Print dialog opened');
+}
+function downloadFinPDF(){
+  const content=document.getElementById('finReportPrint');
+  if(!content){alert('Generate a report first.');return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pageW=doc.internal.pageSize.getWidth();
+  const margin=14;
+  let y=15;
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(11);
+  doc.text('Rwanda Judicial Officers Association (RJOA)',pageW/2,y,{align:'center'});
+  y+=5;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9);
+  doc.text('Kigali City',pageW/2,y,{align:'center'});
+  y+=4;
+  doc.text('Nyarugenge-Rwezamenyo',pageW/2,y,{align:'center'});
+  y+=6;
+  const titles={'gl':'General Ledger','cashbook':'Cashbook','tb':'Trial Balance','sopl':'Statement of Financial Performance','sofp':'Statement of Financial Position','scf':'Statement of Cash Flow'};
+  const title=titles[lastReportType]||'Financial Report';
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(13);
+  doc.text(title,pageW/2,y,{align:'center'});
+  y+=5;
+  const from=document.getElementById('finRptFrom').value,to=document.getElementById('finRptTo').value;
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9);
+  doc.text('For the period '+from+' to '+to,pageW/2,y,{align:'center'});
+  y+=8;
+  const tables=content.querySelectorAll('table');
+  tables.forEach((tbl,idx)=>{
+    const headRows=[];const bodyRows=[];
+    const ths=tbl.querySelectorAll('thead tr');
+    ths.forEach(tr=>{const cells=[];tr.querySelectorAll('th').forEach(th=>cells.push(th.textContent.trim()));headRows.push(cells);});
+    const trs=tbl.querySelectorAll('tbody tr');
+    trs.forEach(tr=>{const cells=[];tr.querySelectorAll('td').forEach(td=>cells.push(td.textContent.trim()));if(cells.length)bodyRows.push(cells);});
+    if(!headRows.length&&bodyRows.length){
+      const numCols=bodyRows.reduce((m,r)=>Math.max(m,r.length),0);
+      headRows.push(Array(numCols).fill(''));
+    }
+    if(bodyRows.length){
+      const colCount=Math.max(headRows[0]?headRows[0].length:0,bodyRows[0]?bodyRows[0].length:0);
+      const colStyles={};
+      for(let i=1;i<colCount;i++){colStyles[i]={halign:'right',cellWidth:'auto'};}
+      colStyles[0]={cellWidth:'auto'};
+      doc.autoTable({
+        head:headRows.length?headRows:undefined,
+        body:bodyRows,
+        startY:y,
+        margin:{left:margin,right:margin},
+        styles:{font:'helvetica',fontSize:8,cellPadding:2,overflow:'linebreak',lineWidth:0.1,lineColor:[224,230,238]},
+        headStyles:{fillColor:[247,249,252],textColor:[107,122,141],fontStyle:'bold',fontSize:7},
+        columnStyles:colStyles,
+        alternateRowStyles:{fillColor:[255,255,255]},
+        didParseCell:function(data){
+          if(data.section==='body'){
+            const text=data.cell.text.join('');
+            if(data.row.raw&&data.row.raw[0]&&(data.row.raw[0].startsWith('Total')||data.row.raw[0].startsWith('TOTAL')||data.row.raw[0].startsWith('Net ')||data.row.raw[0].startsWith('Gross ')||data.row.raw[0].startsWith('SURPLUS')||data.row.raw[0].startsWith('Change in'))){
+              data.cell.styles.fontStyle='bold';
+              data.cell.styles.fillColor=[247,249,252];
+            }
+          }
+        },
+        theme:'grid'
+      });
+      y=doc.lastAutoTable.finalY+4;
+      if(y>270){doc.addPage();y=15;}
+    }
+  });
+  doc.setFontSize(7);
+  doc.setTextColor(150);
+  doc.text('Generated on '+new Date().toLocaleString()+' - RJOA MIS',pageW/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
+  doc.save('RJOA_'+title.replace(/\s+/g,'_')+'_'+from+'_to_'+to+'.pdf');
+  toast('PDF downloaded');
+}
+function downloadFinExcel(){
+  const content=document.getElementById('finReportPrint');
+  if(!content){alert('Generate a report first.');return;}
+  const tables=content.querySelectorAll('table');
+  const wb=XLSX.utils.book_new();
+  const titles={'gl':'General Ledger','cashbook':'Cashbook','tb':'Trial Balance','sopl':'Fin Performance','sofp':'Fin Position','scf':'Cash Flow'};
+  const sheetName=titles[lastReportType]||'Report';
+  const from=document.getElementById('finRptFrom').value,to=document.getElementById('finRptTo').value;
+  let allRows=[
+    ['Rwanda Judicial Officers Association (RJOA)'],
+    ['Kigali City, Nyarugenge-Rwezamenyo'],
+    [sheetName],
+    ['For the period '+from+' to '+to],
+    []
+  ];
+  tables.forEach((tbl,idx)=>{
+    const ths=tbl.querySelectorAll('thead tr');
+    ths.forEach(tr=>{const cells=[];tr.querySelectorAll('th').forEach(th=>cells.push(th.textContent.trim()));allRows.push(cells);});
+    const trs=tbl.querySelectorAll('tbody tr');
+    trs.forEach(tr=>{const cells=[];tr.querySelectorAll('td').forEach(td=>cells.push(td.textContent.trim()));if(cells.length)allRows.push(cells);});
+    allRows.push([]);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(allRows);
+  ws['!cols']=[{wch:45},{wch:18},{wch:18},{wch:18},{wch:18},{wch:18},{wch:18}];
+  XLSX.utils.book_append_sheet(wb,ws,sheetName.substring(0,31));
+  XLSX.writeFile(wb,'RJOA_'+sheetName.replace(/\s+/g,'_')+'_'+from+'_to_'+to+'.xlsx');
+  toast('Excel downloaded');
+}
+
+/* ══ USER MANUAL ══ */
+const MANUAL_SECTIONS = [
+  {id:'overview',title:'System Overview',content:`
+    <h3>RJOA MIS — Meal Information System</h3>
+    <p>RJOA MIS is a comprehensive meal tracking and management system developed for the Rwanda Judicial Officers Association (RJOA). The system enables efficient tracking of worker meal consumption, financial management, and reporting.</p>
+    <h4>Key Features</h4>
+    <ul>
+      <li><b>Worker Check-in:</b> QR code scanning or manual selection for meal tracking</li>
+      <li><b>Worker Management:</b> Register, edit, and manage worker profiles with auto-generated IDs</li>
+      <li><b>Reports & Analytics:</b> Visual charts and data for meal consumption patterns</li>
+      <li><b>Log Management:</b> Complete consumption records with filtering and export</li>
+      <li><b>Invoice Generation:</b> Professional invoices matching RJOA's official template</li>
+      <li><b>Finance Module:</b> Chart of accounts (hierarchical), receipts, payments, journal entries, and financial statements</li>
+      <li><b>Offline Support:</b> Progressive Web App (PWA) works without internet</li>
+    </ul>
+    <div class="man-note"><b>System Access:</b> Login with your username and password. Admin users have full access; Counter Staff can only perform check-ins.</div>
+  `},
+  {id:'checkin',title:'Check-in',content:`
+    <h3>Worker Check-in</h3>
+    <p>The check-in page is the main operational screen used by counter staff to record meal consumption.</p>
+    <h4>Manual Check-in</h4>
+    <ol>
+      <li>Select the <b>Manual</b> tab</li>
+      <li>Choose a worker from the dropdown list (only active workers are shown)</li>
+      <li>Select the meal item (Tea, Milk, or Lunch) based on the worker's meal plan</li>
+      <li>Click <b>Confirm Check-in</b></li>
+      <li>A success message will confirm the check-in with timestamp</li>
+    </ol>
+    <h4>QR Code Check-in</h4>
+    <ol>
+      <li>Select the <b>Scan QR</b> tab</li>
+      <li>Allow camera access when prompted</li>
+      <li>Hold the worker's QR badge in front of the camera</li>
+      <li>The system will automatically identify the worker</li>
+      <li>Select the meal item and confirm</li>
+    </ol>
+    <div class="man-warn"><b>Duplicate Warning:</b> If a worker has already checked in for the same item today, a warning will be shown. You can still proceed if needed (e.g., for corrections).</div>
+    <h4>Dashboard Statistics</h4>
+    <p>The top of the check-in page shows today's summary: total check-ins, active workers, beverages served, and lunches served.</p>
+  `},
+  {id:'workers',title:'Workers',content:`
+    <h3>Worker Management</h3>
+    <p>Admin users can register, manage, and track workers from the Workers page.</p>
+    <h4>Registering a New Worker</h4>
+    <ol>
+      <li>Fill in the worker's <b>Full Name</b> (required)</li>
+      <li>The <b>Employee ID</b> is automatically generated in the format: RJOA + Year + Month + Day + Sequence Number (e.g., RJOA202605140001)</li>
+      <li>Enter <b>Department</b> and <b>Position</b> (optional but recommended)</li>
+      <li>Select the <b>Meal Plan</b>: Full (Tea + Milk + Lunch), Lunch Only, or Beverages Only</li>
+      <li>Click <b>Register & Generate QR</b></li>
+      <li>The worker's QR badge will automatically appear for printing</li>
+    </ol>
+    <h4>RJOA Master QR Code</h4>
+    <p>Click <b>Show RJOA QR Code</b> to display the master QR code. Workers scan this code on their phones to access the RJOA MIS app. Once the app is open, they can use their personal QR badge at the check-in counter.</p>
+    <h4>Worker Registry</h4>
+    <ul>
+      <li>Search workers by name or employee ID</li>
+      <li>Filter by status (All, Active, Inactive)</li>
+      <li>View QR badges by clicking the QR icon</li>
+      <li>Activate/deactivate workers as needed</li>
+      <li>Remove workers (their consumption logs are preserved)</li>
+    </ul>
+    <div class="man-note"><b>Employee ID Format:</b> RJOA + YYYYMMDD + NNNN — supports up to 5,000 employees (0001–5000).</div>
+  `},
+  {id:'reports',title:'Reports',content:`
+    <h3>Reports & Analytics</h3>
+    <p>The Reports page provides visual analytics and data summaries for meal consumption.</p>
+    <h4>Using Reports</h4>
+    <ol>
+      <li>Select a date range using the From/To fields, or use quick presets: Today, This Week, This Month, Last Month</li>
+      <li>Click <b>Load</b> to generate the report</li>
+    </ol>
+    <h4>Available Charts</h4>
+    <ul>
+      <li><b>Daily Check-ins:</b> Bar chart showing check-ins per day</li>
+      <li><b>Item Breakdown:</b> Doughnut chart showing Tea vs Milk vs Lunch distribution</li>
+      <li><b>Top 10 Workers:</b> Horizontal bar chart of most frequent consumers</li>
+      <li><b>Revenue by Item:</b> Bar chart showing revenue per meal type</li>
+    </ul>
+    <h4>Summary Statistics</h4>
+    <p>The top cards show: total check-ins, total revenue, top consumer, and average check-ins per day.</p>
+    <h4>Weekly Summary Table</h4>
+    <p>A breakdown by week showing tea, milk, and lunch counts with revenue totals.</p>
+  `},
+  {id:'logs',title:'Logs',content:`
+    <h3>Consumption Logs</h3>
+    <p>The Logs page displays detailed consumption records with full filtering and export capabilities.</p>
+    <h4>Filtering Records</h4>
+    <ul>
+      <li><b>Date Range:</b> Select From and To dates</li>
+      <li><b>Item:</b> Filter by Tea, Milk, or Lunch</li>
+      <li><b>Worker:</b> Filter by specific worker</li>
+      <li>Click <b>Apply</b> to load filtered records</li>
+    </ul>
+    <h4>Exporting Data</h4>
+    <p>Click the <b>Excel</b> button to download filtered records as an Excel spreadsheet.</p>
+    <h4>Deleting Logs (Admin Only)</h4>
+    <ul>
+      <li>Use the checkbox next to each log to select individual records, or use the header checkbox to select all</li>
+      <li>Click the <b>Delete Selected</b> button, or use the trash icon on individual rows</li>
+      <li>Deleted records are not permanently removed — a deletion timestamp is recorded</li>
+      <li>The audit trail at the bottom shows all deleted records with who deleted them and when</li>
+    </ul>
+    <div class="man-warn"><b>Audit Trail:</b> All deletions are tracked. Deleted logs show the original data, deletion timestamp, and the username of the person who deleted them.</div>
+  `},
+  {id:'invoice',title:'Invoice',content:`
+    <h3>Invoice Generation</h3>
+    <p>Generate professional invoices matching RJOA's official invoice template for billing the Supreme Court.</p>
+    <h4>Generating an Invoice</h4>
+    <ol>
+      <li>Select the date range (From/To)</li>
+      <li>Choose <b>Invoice For</b>: All Items, Tea Only, Milk Only, or Lunch Only</li>
+      <li>Click <b>Generate</b></li>
+    </ol>
+    <h4>Invoice Features</h4>
+    <ul>
+      <li><b>Auto-generated date and invoice number</b> (sequential: INV-YYYY-NNNN)</li>
+      <li>RJOA header with organization details (address, phone, TIN)</li>
+      <li>Bill To section with Supreme Court details</li>
+      <li>Per-worker breakdown showing name, position, quantity, and amounts</li>
+      <li>Grand total in RWF</li>
+      <li>Bank details (I&M Bank, Account: 20191506003)</li>
+      <li>Payment terms (15 days)</li>
+    </ul>
+    <h4>Separate Invoices</h4>
+    <p>Use the <b>Invoice For</b> filter to generate separate invoices for Tea, Milk, or Lunch. This allows you to bill each service type independently.</p>
+    <h4>Export Options</h4>
+    <ul>
+      <li><b>Print / PDF:</b> Opens print dialog for printing or saving as PDF</li>
+      <li><b>Excel:</b> Downloads the invoice data as an Excel spreadsheet</li>
+    </ul>
+  `},
+  {id:'finance',title:'Finance',content:`
+    <h3>Finance Module</h3>
+    <p>The Finance module provides full double-entry accounting capabilities including a hierarchical chart of accounts, revenue recognition, expenditure/payment workflows, journal entries, and comprehensive financial reporting.</p>
+    <h4>Chart of Accounts</h4>
+    <p>The system comes with a default chart of accounts organized by category with support for sub-accounts and sub-sub-accounts (up to 3 levels deep):</p>
+    <ul>
+      <li><b>Assets (1000–1999):</b> Cash, bank accounts, receivables, equipment (with non-current asset grouping)</li>
+      <li><b>Liabilities (2000–2999):</b> Payables, accrued expenses, taxes</li>
+      <li><b>Equity (3000–3999):</b> Organization capital, retained earnings</li>
+      <li><b>Revenue (4000–4999):</b> Tea/Milk/Lunch revenue (auto-synced), grants, other income</li>
+      <li><b>Expenses (5000–5999):</b> Operating expenses, cost of goods sold</li>
+    </ul>
+    <p>You can <b>add sub-accounts</b> under any parent account, <b>add custom accounts</b>, or <b>reset to defaults</b>. Header accounts group sub-accounts; detail accounts are postable.</p>
+    <h4>Revenue Recognition</h4>
+    <p>When a worker checks in for tea, milk, or lunch, the system <b>automatically creates a receipt entry</b> in the corresponding revenue account (Tea Revenue 4010, Milk Revenue 4020, Lunch Revenue 4030). This ensures revenues are recognized immediately upon service delivery.</p>
+    <h4>Recording Manual Receipts</h4>
+    <ol>
+      <li>Go to the <b>Receipts</b> tab</li>
+      <li>The receipt number and date are auto-filled</li>
+      <li>Enter: Received From, Revenue Account, Description, Amount, Payment Method</li>
+      <li>Click <b>Record Receipt</b></li>
+    </ol>
+    <h4>Payments (Expenditure &amp; Payment)</h4>
+    <p>The Payments tab has two sub-sections:</p>
+    <ol>
+      <li><b>Expenditures:</b> Create expenditures with a unique number, selecting an expense account from the chart of accounts. Expenditures start as "pending" and must be approved before payment.</li>
+      <li><b>Payments:</b> After approval, create a payment for the expenditure by selecting which asset account (e.g., Bank, Cash) to pay from.</li>
+    </ol>
+    <div class="man-note"><b>Workflow:</b> Create Expenditure (pending) → Approve → Create Payment (paid). Each step is tracked with timestamps and user information.</div>
+    <h4>Journal Entries</h4>
+    <p>The Journal Entries tab allows the admin or accountant to post double-entry corrections. Each entry must balance (total debits = total credits) and is linked to the chart of accounts.</p>
+    <h4>Financial Reports</h4>
+    <p>The Reports tab generates individual financial statements independently:</p>
+    <ul>
+      <li><b>General Ledger:</b> Complete transaction history per account with running balances</li>
+      <li><b>Cashbook:</b> All cash and bank transactions with running balance</li>
+      <li><b>Trial Balance:</b> All accounts with debit/credit balances, balance check</li>
+      <li><b>Statement of Financial Performance:</b> Revenue, COGS, gross profit, expenses, surplus/deficit</li>
+      <li><b>Statement of Financial Position:</b> Assets, equity, liabilities with balance check</li>
+      <li><b>Statement of Cash Flows:</b> Operating, investing, financing activities (indirect method)</li>
+    </ul>
+    <p>All reports can be printed using the Print button.</p>
+  `},
+  {id:'settings',title:'Settings',content:`
+    <h3>System Settings</h3>
+    <p>Admin users can manage system settings from the Settings page.</p>
+    <h4>Change Password</h4>
+    <ol>
+      <li>Enter your current password</li>
+      <li>Enter and confirm your new password (minimum 6 characters)</li>
+      <li>Click <b>Update Password</b></li>
+    </ol>
+    <h4>User Management</h4>
+    <ul>
+      <li>Create new users with a username, password, and role (Admin or Counter Staff)</li>
+      <li>Delete users (you cannot delete your own account)</li>
+    </ul>
+    <h4>Meal Prices</h4>
+    <p>Update the prices for Tea, Milk, and Lunch in Rwandan Francs (RWF). These prices are used for all check-in calculations and invoices.</p>
+    <h4>System Information</h4>
+    <p>View system version, backend type, logged-in user, role, and a summary of workers, logs, and revenue.</p>
+  `},
+  {id:'pwa',title:'Mobile & Offline',content:`
+    <h3>Mobile & Offline Access</h3>
+    <p>RJOA MIS is a Progressive Web App (PWA) that works on any device and supports offline operation.</p>
+    <h4>Installing on Your Device</h4>
+    <ol>
+      <li>Open RJOA MIS in your browser (Chrome recommended)</li>
+      <li>Click the <b>Install App</b> banner at the bottom, OR</li>
+      <li>On mobile: Tap the browser menu and select "Add to Home Screen"</li>
+      <li>The app will appear as an icon on your home screen</li>
+    </ol>
+    <h4>QR Code Access</h4>
+    <p>From the Workers page, click <b>Show RJOA QR Code</b> to display the master QR code. Workers can scan this with their phone camera to quickly open RJOA MIS.</p>
+    <h4>Offline Mode</h4>
+    <ul>
+      <li>An orange banner appears when offline: "You are offline — data will sync when reconnected"</li>
+      <li>The status indicator in the top bar shows green (Live) or red (Offline)</li>
+      <li>Data syncs automatically when connection is restored</li>
+    </ul>
+  `}
+];
+function initManual(){
+  const nav=document.getElementById('manualNav');
+  nav.innerHTML=MANUAL_SECTIONS.map((s,i)=>`<div class="manual-link ${i===0?'active':''}" onclick="showManualSection('${s.id}',this)">${s.title}</div>`).join('');
+  showManualSection(MANUAL_SECTIONS[0].id,nav.querySelector('.manual-link'));
+}
+function showManualSection(id,btn){
+  document.querySelectorAll('.manual-link').forEach(l=>l.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  const section=MANUAL_SECTIONS.find(s=>s.id===id);
+  document.getElementById('manualContent').innerHTML=section?`<div class="manual-section active">${section.content}</div>`:'';
+}
+
+/* ══ SETTINGS ══ */
+async function initSettings(){
+  await renderUserList();
+  document.getElementById('sysUser').textContent=currentUser.username;
+  document.getElementById('sysRole').textContent=currentUser.role;
+  document.getElementById('pTea').value=PRICES.Tea;
+  document.getElementById('pMilk').value=PRICES.Milk;
+  document.getElementById('pLunch').value=PRICES.Lunch;
+  const wKeys=await DB.list('workers');
+  const lKeys=(await DB.list('logs')).filter(l=>!l.deleted);
+  const todayL=lKeys.filter(l=>l.date===today());
+  document.getElementById('dataSummary').innerHTML=`<div style="font-size:12px;color:#6B7A8D;line-height:1.9;">
+    <div><b style="color:#1A2332;">Workers:</b> ${wKeys.length}</div>
+    <div><b style="color:#1A2332;">Total logs:</b> ${lKeys.length}</div>
+    <div><b style="color:#1A2332;">Today:</b> ${todayL.length} check-ins</div>
+    <div><b style="color:#1A2332;">All-time revenue:</b> ${rwf(lKeys.reduce((s,l)=>s+l.price,0))}</div>
+  </div>`;
+}
+
+/* ══ BOOT ══ */
+async function initApp(){
+  setStatus(false);
+  await waitForDB();
+  // Check if Firebase is configured
+  if(document.getElementById('loginScreen').classList.contains('show')){
+    if(window.location.hostname==='localhost'||window.location.protocol==='file:'){
+      document.getElementById('setupWarning').style.display='block';
+    }
+  }
+  await loadPrices();
+  await initScan();
+  setStatus(true);
+}
+
+(async()=>{
+  await waitForDB();
+  document.getElementById('loaderScreen').style.display='none';
+  if(await restoreSession()){
+    document.getElementById('app').style.display='block';
+    applyRole(); await initApp();
+  } else {
+    document.getElementById('loginScreen').classList.add('show');
+    if(location.hostname==='localhost'||location.protocol==='file:'){
+      try{ await DB.get('sys','users'); } catch(e){ document.getElementById('setupWarning').style.display='block'; }
+    }
+  }
+})();
+</script>
+
+<script>
+  // Register Service Worker for PWA / offline support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => {
+          console.log('RJOA MIS SW registered:', reg.scope);
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                // New version available
+                if (confirm('A new version of RJOA MIS is available. Reload to update?')) {
+                  newWorker.postMessage('skipWaiting');
+                  window.location.reload();
+                }
+              }
+            });
+          });
+        })
+        .catch(err => console.warn('SW registration failed:', err));
+    });
+  }
+</script>
+</body>
+</html>
